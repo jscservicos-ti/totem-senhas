@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Chamada</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        body { background-color: #f4f6f9; }
+        .top-bar { background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .sidebar { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); height: 100%; }
+        .table-container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        
+        .tr-selecionada { 
+            background-color: #cfe2ff !important; 
+            border-left: 6px solid #0d6efd !important; 
+            box-shadow: inset 0 0 0 9999px rgba(13, 110, 253, 0.1); 
+        }
+        .tr-selecionada td {
+            color: #084298 !important; 
+            font-weight: 600; 
+            background-color: transparent !important;
+        }
+
+        .badge-chamada { background-color: #f39c12; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
+        .badge-nao-chamada { background-color: #3498db; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
+        .badge-atendida { background-color: #28a745; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
+        
+        .box-local { background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 15px; margin-top: 25px; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar" style="background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+        <div style="display: flex; align-items: center; gap: 30px;">
+            <h5 style="margin: 0; font-weight: bold;">Painel de Senhas</h5>
+            
+            <nav style="display: flex; gap: 20px;">
+                <a href="/chamada/" style="color: white; text-decoration: none; font-size: 15px;">Atendimento</a>
+                <a href="/relatorios/" style="color: white; text-decoration: none; font-size: 15px;">Relatórios</a>
+                
+                {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <a href="/gestao/filas/" style="color: white; text-decoration: none; font-size: 15px;">Filas</a>
+                    <a href="/gestao/empresas/" style="color: white; text-decoration: none; font-size: 15px;">Empresas</a>
+                    <a href="/gestao/usuarios/" style="color: white; text-decoration: none; font-size: 15px;">Usuários</a>
+                {% endif %}
+            </nav>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <span style="font-size: 14px;">Usuário: {{ request.user.username }}</span>
+            <a href="/alterar-senha/" style="color: white; border: 1px solid #bdc3c7; padding: 6px 12px; text-decoration: none; border-radius: 4px; font-size: 13px;">Alterar Senha</a>
+            <form action="/logout/" method="post" style="margin: 0;">
+                {% csrf_token %}
+                <button type="submit" style="background-color: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px;">Sair</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="container-fluid mt-4">
+        {% if erro %}
+            <div class="alert alert-danger">{{ erro }}</div>
+        {% else %}
+        <div class="row">
+            <div class="col-md-3">
+                <div class="sidebar">
+                    <h6 class="fw-bold mb-3">Status</h6>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusTodos" value="TODOS" checked>
+                        <label class="form-check-label" for="statusTodos">Todas as Senhas</label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusAtendidas" value="ATENDIDA">
+                        <label class="form-check-label" for="statusAtendidas">Senhas Atendidas</label>
+                    </div>
+                    <div class="form-check mb-4">
+                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusNaoChamadas" value="EMITIDA">
+                        <label class="form-check-label" for="statusNaoChamadas">Senhas Não Atendidas</label>
+                    </div>
+
+                    <h6 class="fw-bold mb-3">Filas</h6>
+                    <div id="listaFilas">
+                        {% for fila in filas %}
+                        <div class="form-check mb-1">
+                            <input class="form-check-input filtro-fila" type="checkbox" value="{{ fila.id }}" id="fila_{{ fila.id }}">
+                            <label class="form-check-label" for="fila_{{ fila.id }}">{{ fila.nome }}</label>
+                        </div>
+                        {% endfor %}
+                        <small class="text-muted mt-2 d-block">Deixe tudo desmarcado para ver todas.</small>
+                    </div>
+
+                    <div class="box-local">
+                        <h6 class="text-muted mb-1" style="font-size: 0.85rem;">Local de Chamada:</h6>
+                        <div id="displayLocalChamada" class="fw-bold fs-5 text-primary mb-3">Não Definido</div>
+                        <button class="btn btn-outline-secondary btn-sm w-100 fw-bold" onclick="abrirModalLocal()">
+                            <i class="bi bi-geo-alt-fill me-1"></i> Alterar Local
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <div class="table-container">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Senha</th>
+                                <th>Fila</th>
+                                <th>Prioridade</th>
+                                <th>Hora</th>
+                                <th>Status</th>
+                                <th class="text-end">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaSenhas">
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-end mt-3">
+                    <button class="btn btn-primary me-2 px-4 py-2" id="btnChamar" disabled><i class="bi bi-megaphone-fill me-2"></i>Chamar Senha</button>
+                    <button class="btn btn-success me-2 px-4 py-2" id="btnAtender" disabled><i class="bi bi-check-circle-fill me-2"></i>Atender</button>
+                    <button class="btn btn-danger px-4 py-2" id="btnExcluir" disabled><i class="bi bi-trash-fill me-2"></i>Excluir</button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="modal fade" id="modalLocalChamada" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="bi bi-geo-alt-fill me-2"></i>Local de Atendimento</h5>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted mb-3">Informe o local onde você está atendendo. Esta informação aparecerá no Painel da TV para direcionar o paciente.</p>
+                    <label class="form-label fw-bold">Nome do Local (Ex: Sala 1, Guichê 5, Consultório A):</label>
+                    <input type="text" class="form-control form-control-lg" id="inputLocalChamada" placeholder="Digite o local">
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-primary btn-lg w-100 fw-bold" id="btnSalvarLocal">Confirmar Local</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalAtender" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirmar Atendimento</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Nome do Paciente:</label>
+                    <input type="text" class="form-control" id="inputNomePaciente" placeholder="Digite o nome completo">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-success" id="btnConfirmarAtendimento">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalExcluir" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Excluir Senha</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Justificativa (mínimo 10 caracteres):</label>
+                    <textarea class="form-control" id="inputJustificativa" rows="3" placeholder="Ex: Paciente evadiu do local..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" id="btnConfirmarExclusao">Excluir Senha</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let todasSenhas = [];
+        let senhaSelecionadaId = null;
+        let localAtendimentoAtual = localStorage.getItem('local_chamada');
+
+        const modalLocal = new bootstrap.Modal(document.getElementById('modalLocalChamada'));
+        const modalAtender = new bootstrap.Modal(document.getElementById('modalAtender'));
+        const modalExcluir = new bootstrap.Modal(document.getElementById('modalExcluir'));
+
+        // --- LÓGICA DO LOCAL DE ATENDIMENTO ---
+        function verificarLocal() {
+            if (!localAtendimentoAtual) {
+                modalLocal.show();
+            } else {
+                document.getElementById('displayLocalChamada').innerText = localAtendimentoAtual;
+            }
+        }
+
+        function abrirModalLocal() {
+            document.getElementById('inputLocalChamada').value = localAtendimentoAtual || '';
+            modalLocal.show();
+        }
+
+        document.getElementById('btnSalvarLocal').addEventListener('click', () => {
+            const novoLocal = document.getElementById('inputLocalChamada').value.trim();
+            if (!novoLocal) {
+                alert('Por favor, informe o local de atendimento.');
+                return;
+            }
+            localAtendimentoAtual = novoLocal;
+            localStorage.setItem('local_chamada', novoLocal);
+            document.getElementById('displayLocalChamada').innerText = novoLocal;
+            modalLocal.hide();
+        });
+
+        // Executa a checagem no carregamento da tela
+        verificarLocal();
+        // --------------------------------------
+
+        function carregarSenhas() {
+            fetch('/api/listar-senhas/')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.sucesso) {
+                        todasSenhas = data.senhas;
+                        renderizarTabela();
+                    }
+                });
+        }
+
+        function renderizarTabela() {
+            const tbody = document.getElementById('tabelaSenhas');
+            tbody.innerHTML = '';
+            
+            const statusSelecionado = document.querySelector('.filtro-status:checked').value;
+            const checkboxesFilas = Array.from(document.querySelectorAll('.filtro-fila:checked')).map(cb => cb.value);
+
+            let senhasFiltradas = todasSenhas.filter(s => {
+                let passaStatus = false;
+                if (statusSelecionado === 'TODOS') passaStatus = true;
+                else if (statusSelecionado === 'ATENDIDA') passaStatus = (s.status === 'ATENDIDA');
+                else if (statusSelecionado === 'EMITIDA') passaStatus = (s.status === 'EMITIDA' || s.status === 'CHAMADA');
+
+                let passaFila = (checkboxesFilas.length === 0 || checkboxesFilas.includes(s.fila_id.toString()));
+                return passaStatus && passaFila;
+            });
+
+            if (senhasFiltradas.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Nenhuma senha encontrada para o filtro.</td></tr>';
+                return;
+            }
+
+            senhasFiltradas.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.style.cursor = 'pointer';
+                
+                let isSelecionada = (senhaSelecionadaId === s.id);
+                if (isSelecionada) tr.classList.add('tr-selecionada');
+
+                let badge = '';
+                if (s.status === 'CHAMADA') badge = '<span class="badge-chamada">Chamada</span>';
+                else if (s.status === 'ATENDIDA') badge = '<span class="badge-atendida">Atendida</span>';
+                else badge = '<span class="badge-nao-chamada">Não Chamada</span>';
+
+                let colunaAcao = isSelecionada 
+                    ? '<i class="bi bi-check2-circle text-primary fs-5 align-middle me-1"></i> <span class="text-primary fw-bold">Selecionada</span>' 
+                    : '<i class="bi bi-hand-index-thumb"></i> Selecionar';
+
+                tr.innerHTML = `
+                    <td class="fw-bold fs-5">${s.codigo}</td>
+                    <td>${s.fila_nome}</td>
+                    <td>${s.prioridade}</td>
+                    <td>${s.hora}</td>
+                    <td>${badge}</td>
+                    <td class="text-end text-muted align-middle">${colunaAcao}</td>
+                `;
+
+                tr.onclick = () => selecionarSenha(s.id);
+                tbody.appendChild(tr);
+            });
+            atualizarBotoes();
+        }
+
+        function selecionarSenha(id) {
+            senhaSelecionadaId = senhaSelecionadaId === id ? null : id; 
+            renderizarTabela();
+        }
+
+        function atualizarBotoes() {
+            const btnChamar = document.getElementById('btnChamar');
+            const btnAtender = document.getElementById('btnAtender');
+            const btnExcluir = document.getElementById('btnExcluir');
+
+            if (senhaSelecionadaId) {
+                const senhaSelecionadaObj = todasSenhas.find(s => s.id === senhaSelecionadaId);
+                if (senhaSelecionadaObj && senhaSelecionadaObj.status === 'ATENDIDA') {
+                    btnChamar.disabled = true;
+                    btnAtender.disabled = true;
+                    btnExcluir.disabled = false;
+                } else {
+                    btnChamar.disabled = false;
+                    btnAtender.disabled = false;
+                    btnExcluir.disabled = false;
+                }
+            } else {
+                btnChamar.disabled = true;
+                btnAtender.disabled = true;
+                btnExcluir.disabled = true;
+            }
+        }
+
+        document.querySelectorAll('.filtro-status, .filtro-fila').forEach(el => {
+            el.addEventListener('change', () => {
+                senhaSelecionadaId = null;
+                renderizarTabela();
+            });
+        });
+
+        // --- DISPARO DE AÇÕES ---
+        function dispararAcao(acao, dadosExtras = {}) {
+            // Se for chamar, precisamos passar o local junto para o servidor
+            if (acao === 'CHAMAR') {
+                if(!localAtendimentoAtual) {
+                    abrirModalLocal();
+                    return; // Interrompe até a pessoa definir o local
+                }
+                dadosExtras.local_chamada = localAtendimentoAtual;
+            }
+
+            const payload = { senha_id: senhaSelecionadaId, acao: acao, ...dadosExtras };
+            
+            fetch('/api/atualizar-senha/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(res => res.json()).then(data => {
+                if(data.sucesso){
+                    senhaSelecionadaId = null;
+                    carregarSenhas();
+                } else {
+                    alert('Erro: ' + data.erro);
+                }
+            });
+        }
+
+        document.getElementById('btnChamar').addEventListener('click', () => dispararAcao('CHAMAR'));
+        
+        document.getElementById('btnAtender').addEventListener('click', () => {
+            document.getElementById('inputNomePaciente').value = '';
+            modalAtender.show();
+        });
+
+        document.getElementById('btnConfirmarAtendimento').addEventListener('click', () => {
+            const nome = document.getElementById('inputNomePaciente').value.trim();
+            if(!nome) return alert('Informe o nome do paciente.');
+            dispararAcao('ATENDER', { nome_paciente: nome });
+            modalAtender.hide();
+        });
+
+        document.getElementById('btnExcluir').addEventListener('click', () => {
+            document.getElementById('inputJustificativa').value = '';
+            modalExcluir.show();
+        });
+
+        document.getElementById('btnConfirmarExclusao').addEventListener('click', () => {
+            const just = document.getElementById('inputJustificativa').value.trim();
+            if(just.length < 10) return alert('A justificativa deve ter no mínimo 10 caracteres.');
+            dispararAcao('EXCLUIR', { justificativa: just });
+            modalExcluir.hide();
+        });
+
+        setInterval(carregarSenhas, 3000);
+        carregarSenhas();
+    </script>
+</body>
+</html>

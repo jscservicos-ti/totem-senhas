@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Ação Obrigatória - Sistema de Senhas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        body { background-color: #f8f9fa; display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        .card-senha { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); max-width: 480px; width: 100%; text-align: center; }
+        .shield-icon { font-size: 3rem; color: #0d6efd; margin-bottom: 5px; }
+        .titulo { font-weight: 800; color: #212529; margin-bottom: 10px; font-size: 1.8rem; }
+        .subtitulo { color: #6c757d; font-size: 0.95rem; margin-bottom: 30px; line-height: 1.5; }
+        .form-label { font-weight: 700; font-size: 0.95rem; text-align: left; display: block; margin-bottom: 8px; color: #212529; }
+        .text-danger-asterisk { color: #dc3545; font-weight: bold; }
+        .requisitos { text-align: left; font-size: 0.85rem; color: #495057; background: #ffffff; padding: 0 0 10px 0; margin-bottom: 20px; }
+        .requisitos ul { padding-left: 20px; margin-bottom: 0; margin-top: 5px; }
+        .requisitos li { margin-bottom: 5px; }
+        .btn-salvar { background-color: #0d6efd; border: none; padding: 12px; font-weight: bold; font-size: 1.1rem; border-radius: 6px; width: 100%; margin-bottom: 20px; transition: 0.3s; }
+        .btn-salvar:hover { background-color: #0b5ed7; }
+        .btn-cancelar { color: #dc3545; font-weight: bold; text-decoration: none; font-size: 0.95rem; }
+        .btn-cancelar:hover { text-decoration: underline; color: #b02a37; }
+        .form-control { padding: 12px 15px; border-radius: 8px; border: 1px solid #ced4da; margin-bottom: 20px; }
+        .form-control:focus { box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15); border-color: #86b7fe; }
+    </style>
+</head>
+<body>
+    <div class="card-senha">
+        <i class="bi bi-shield-lock-fill shield-icon"></i>
+        <h3 class="titulo">Ação Obrigatória</h3>
+        <p class="subtitulo">Por motivos de segurança, você precisa definir uma senha pessoal antes de acessar o sistema.</p>
+        
+        {% if erro %}
+        <div class="alert alert-danger py-2 fs-6 mb-4" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ erro }}
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'alterar_senha' %}">
+            {% csrf_token %}
+            
+            <label class="form-label">Nova Senha <span class="text-danger-asterisk">*</span></label>
+            <input type="password" name="nova_senha" class="form-control" placeholder="Digite a nova senha" required>
+            
+            <div class="requisitos">
+                <strong>Sua senha deve conter:</strong>
+                <ul>
+                    <li>Mínimo de 8 caracteres</li>
+                    <li>Pelo menos 1 letra <b>Maiúscula</b> e 1 <b>minúscula</b></li>
+                    <li>Pelo menos 1 <b>número</b></li>
+                    <li>Pelo menos 1 <b>símbolo</b> (ex: @, #, !, $)</li>
+                </ul>
+            </div>
+
+            <label class="form-label">Confirmar Nova Senha <span class="text-danger-asterisk">*</span></label>
+            <input type="password" name="confirma_senha" class="form-control" placeholder="Repita a senha" required>
+            
+            <button type="submit" class="btn btn-primary btn-salvar">Salvar Senha e Entrar</button>
+        </form>
+        
+        <form id="logout-form" action="{% url 'logout' %}" method="post" style="display: none;">
+            {% csrf_token %}
+        </form>
+        <a href="#" onclick="document.getElementById('logout-form').submit(); return false;" class="btn-cancelar">Cancelar e Sair</a>
+    </div>
+</body>
+</html>

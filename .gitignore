@@ -1,0 +1,15 @@
+# Ignorar arquivos do ambiente virtual
+venv/
+env/
+.env
+
+# Ignorar o banco de dados local (NUNCA subir o banco pro GitHub)
+db.sqlite3
+
+# Ignorar arquivos temporários do Python e do Sistema
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.DS_Store

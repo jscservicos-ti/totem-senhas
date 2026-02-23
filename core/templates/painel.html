@@ -1,0 +1,365 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Atendimento</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    
+    <style>
+        body, html { height: 100%; margin: 0; background-color: #f4f6f9; overflow: hidden; font-family: Arial, sans-serif; }
+        
+        .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 30px; color: white; transition: background-color 0.3s; height: 80px; }
+        .logo-area { display: flex; align-items: center; }
+        .logo-img { max-height: 60px; max-width: 150px; margin-right: 15px; display: none; background: white; padding: 5px; border-radius: 5px;}
+        .unidade-nome { font-size: 1.8rem; font-weight: bold; margin: 0; text-transform: uppercase; }
+        .config-icons i { font-size: 2rem; cursor: pointer; margin-left: 20px; }
+        
+        .titles-bar { display: flex; background-color: #2c3e50; color: white; text-align: center; font-weight: bold; font-size: 1.5rem; padding: 10px 0; }
+        .col-left { width: 65%; border-right: 2px solid #bdc3c7; }
+        .col-right { width: 35%; }
+
+        .content-area { display: flex; height: calc(100vh - 140px); }
+        
+        .current-call { width: 65%; display: flex; flex-direction: column; justify-content: center; align-items: center; border-right: 2px solid #bdc3c7; padding: 40px; }
+        .label-senha { font-size: 3rem; color: #2c3e50; font-weight: bold; }
+        .value-senha { font-size: 10rem; font-weight: bold; color: #000; margin: 20px 0; line-height: 1; }
+        .label-sala { font-size: 3rem; color: #2c3e50; font-weight: bold; margin-top: 30px; }
+        .value-sala { font-size: 6rem; font-weight: bold; color: #000; }
+
+        .history-call { width: 35%; padding: 20px; display: flex; flex-direction: column; }
+        .history-item { display: flex; justify-content: space-between; align-items: center; background: white; padding: 20px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .hist-senha { font-size: 3rem; font-weight: bold; color: #000; }
+        .hist-sala { font-size: 2rem; color: #7f8c8d; font-weight: bold; }
+
+        #flashOverlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 9999; text-align: center;
+        }
+        .flash-senha { font-size: 15rem; font-weight: bold; color: white; margin: 0; line-height: 1; text-shadow: 4px 4px 10px rgba(0,0,0,0.5); }
+        .flash-sala { font-size: 8rem; font-weight: bold; color: white; margin-top: 20px; text-shadow: 4px 4px 10px rgba(0,0,0,0.5); }
+        
+        @keyframes piscar {
+            0%   { background-color: var(--cor-tema, #4a708b); }
+            50%  { background-color: red; }
+            100% { background-color: var(--cor-tema, #4a708b); }
+        }
+        .animar-piscar { animation: piscar 1s infinite; }
+        
+        #alertaAudio { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; display: none; }
+    </style>
+</head>
+<body>
+
+    <audio id="audioAlerta" src="{% static 'audio/som_senha.mp3' %}" preload="auto"></audio>
+
+    <div id="alertaAudio" class="alert alert-warning shadow">
+        <i class="bi bi-volume-mute-fill me-2"></i><strong>Clique em qualquer lugar da tela</strong> para ativar o áudio das chamadas.
+    </div>
+
+    <div id="flashOverlay">
+        <div class="flash-senha" id="flashSenhaTexto">--</div>
+        <div class="flash-sala" id="flashSalaTexto">--</div>
+    </div>
+
+    <div class="top-bar" id="topBar">
+        <div class="logo-area">
+            <img id="imgLogo" class="logo-img" src="" alt="Logo">
+            <h1 class="unidade-nome" id="txtUnidade">NOME DA UNIDADE</h1>
+        </div>
+        <div class="config-icons">
+            <span id="relogio" class="me-4" style="font-size: 1.8rem; font-weight: bold;"></span>
+            <i class="bi bi-gear-fill" id="btnConfig" title="Configurações"></i>
+            <i class="bi bi-fullscreen" id="btnFullscreen" title="Tela Cheia"></i>
+        </div>
+    </div>
+
+    <div class="titles-bar">
+        <div class="col-left">CHAMADA ATUAL</div>
+        <div class="col-right">ÚLTIMAS CHAMADAS</div>
+    </div>
+
+    <div class="content-area">
+        <div class="current-call">
+            <div class="label-senha">SENHA</div>
+            <div class="value-senha" id="atualSenha">---</div>
+            <div class="label-sala">SALA</div>
+            <div class="value-sala" id="atualSala">---</div>
+        </div>
+        <div class="history-call" id="areaHistorico"></div>
+    </div>
+
+    <div class="modal fade" id="configModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Configurações do Painel</h5>
+            <button type="button" class="btn-close" id="btnFecharModal" aria-label="Close" style="display: none;"></button>
+          </div>
+          <div class="modal-body">
+            <form id="formConfig">
+              <div class="row">
+                  <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Empresa</label>
+                    <select class="form-select" id="configEmpresa">
+                        <option value="">Selecione uma empresa</option>
+                        {% for empresa in empresas %}
+                            <option value="{{ empresa.id }}">{{ empresa.nome }}</option>
+                        {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Cor do Tema</label>
+                    <input type="color" class="form-control form-control-color w-100" id="configCor" value="#4a708b">
+                  </div>
+              </div>
+              <div class="row">
+                  <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Nome da Unidade</label>
+                    <input type="text" class="form-control" id="configUnidade" placeholder="Ex: Hospital Municipal">
+                  </div>
+                  <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Logo da Unidade</label>
+                    <input type="file" class="form-control" id="configLogo" accept="image/*">
+                  </div>
+              </div>
+              <div class="mb-3 mt-3">
+                <label class="form-label fw-bold">Filas que este painel irá chamar:</label>
+                <div id="areaCheckboxesFilas" class="p-3 border rounded" style="max-height: 200px; overflow-y: auto; background: #f8f9fa;">
+                    Selecione uma empresa primeiro.
+                </div>
+              </div>
+            </form>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="btnCancelarConfig" style="display: none;">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="btnSalvarConfig">Salvar Configurações</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script id="filas-data" type="application/json">{{ filas_json|safe }}</script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const filasDataElement = document.getElementById('filas-data').textContent;
+        const todasAsFilas = filasDataElement ? JSON.parse(filasDataElement) : [];
+        let ultimaChamadaTimestamp = null; // <- NOVA LÓGICA DE CONTROLE
+        let filasSelecionadas = [];
+        let audioDesbloqueado = false;
+
+        // --- DESBLOQUEADOR DE ÁUDIO ---
+        document.body.addEventListener('click', function() {
+            if (!audioDesbloqueado) {
+                const audio = document.getElementById('audioAlerta');
+                const alerta = document.getElementById('alertaAudio');
+                
+                audio.muted = true; 
+                audio.play().then(() => {
+                    audio.pause();
+                    audio.currentTime = 0;
+                    audio.muted = false; 
+                    audioDesbloqueado = true;
+                    alerta.style.display = 'none'; 
+                }).catch(e => {
+                    alerta.classList.remove('alert-warning');
+                    alerta.classList.add('alert-danger');
+                    alerta.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i><strong>Erro:</strong> O arquivo "som_senha.mp3" não foi encontrado. Verifique o nome e se ele está dentro da pasta <b>core/static/audio/</b> no VS Code.';
+                });
+            }
+        });
+
+        const relogioSpan = document.getElementById('relogio');
+        function atualizarRelogio() {
+            const agora = new Date();
+            relogioSpan.textContent = agora.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+        }
+        setInterval(atualizarRelogio, 1000); atualizarRelogio();
+
+        document.getElementById('btnFullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else document.exitFullscreen();
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            const visibilidade = document.fullscreenElement ? 'none' : 'inline-block';
+            document.getElementById('btnFullscreen').style.display = visibilidade;
+            document.getElementById('btnConfig').style.display = visibilidade;
+        });
+
+        function buscarDadosPainel() {
+            const empId = localStorage.getItem('painel_empresa');
+            if (!empId || filasSelecionadas.length === 0) return;
+
+            fetch('/api/dados-painel/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ empresa_id: empId, filas_ids: filasSelecionadas })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.sucesso) atualizarTela(data);
+            });
+        }
+
+        function atualizarTela(data) {
+            const areaHistorico = document.getElementById('areaHistorico');
+            areaHistorico.innerHTML = '';
+            data.ultimas.forEach(item => {
+                areaHistorico.innerHTML += `
+                    <div class="history-item">
+                        <div class="hist-senha">${item.codigo}</div>
+                        <div class="hist-sala">${item.guiche}</div>
+                    </div>
+                `;
+            });
+
+            if (data.atual) {
+                document.getElementById('atualSenha').textContent = data.atual.codigo;
+                document.getElementById('atualSala').textContent = data.atual.guiche;
+
+                // NOVA REGRA: O painel compara se a hora da chamada mudou
+                if (ultimaChamadaTimestamp !== null && ultimaChamadaTimestamp !== data.atual.hora_chamada) {
+                    dispararAlerta(data.atual.codigo, data.atual.guiche);
+                }
+                ultimaChamadaTimestamp = data.atual.hora_chamada;
+            }
+        }
+
+        function dispararAlerta(senha, sala) {
+            const overlay = document.getElementById('flashOverlay');
+            document.getElementById('flashSenhaTexto').textContent = senha;
+            document.getElementById('flashSalaTexto').textContent = sala;
+            
+            document.documentElement.style.setProperty('--cor-tema', localStorage.getItem('painel_cor') || '#4a708b');
+            
+            overlay.classList.add('animar-piscar');
+            overlay.style.display = 'flex';
+            
+            const audio = document.getElementById('audioAlerta');
+            if (audioDesbloqueado) {
+                audio.currentTime = 0;
+                audio.play().catch(e => console.log('Erro ao tocar áudio:', e));
+            } else {
+                document.getElementById('alertaAudio').style.display = 'block';
+            }
+
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                overlay.classList.remove('animar-piscar');
+            }, 6000);
+        }
+
+        const configModal = new bootstrap.Modal(document.getElementById('configModal'));
+        
+        document.getElementById('btnConfig').addEventListener('click', () => {
+            document.getElementById('btnFecharModal').style.display = 'block';
+            document.getElementById('btnCancelarConfig').style.display = 'inline-block';
+            configModal.show();
+        });
+        
+        document.getElementById('btnFecharModal').addEventListener('click', () => configModal.hide());
+        document.getElementById('btnCancelarConfig').addEventListener('click', () => configModal.hide());
+
+        document.getElementById('configEmpresa').addEventListener('change', (e) => {
+            const empId = e.target.value;
+            const areaCheck = document.getElementById('areaCheckboxesFilas');
+            areaCheck.innerHTML = '';
+            
+            const filasDaEmpresa = todasAsFilas.filter(f => f.empresa_id == empId);
+            if(filasDaEmpresa.length === 0){
+                areaCheck.innerHTML = 'Nenhuma fila encontrada para esta empresa.';
+                return;
+            }
+            
+            filasDaEmpresa.forEach(fila => {
+                const checado = filasSelecionadas.includes(fila.id.toString()) ? 'checked' : '';
+                areaCheck.innerHTML += `
+                    <div class="form-check">
+                        <input class="form-check-input check-fila" type="checkbox" value="${fila.id}" id="chk_${fila.id}" ${checado}>
+                        <label class="form-check-label" for="chk_${fila.id}">${fila.nome}</label>
+                    </div>
+                `;
+            });
+        });
+
+        document.getElementById('btnSalvarConfig').addEventListener('click', () => {
+            const empresa = document.getElementById('configEmpresa').value;
+            const cor = document.getElementById('configCor').value;
+            const unidade = document.getElementById('configUnidade').value;
+            const logoInput = document.getElementById('configLogo');
+
+            if (!empresa) return alert("Selecione uma empresa.");
+            
+            filasSelecionadas = Array.from(document.querySelectorAll('.check-fila:checked')).map(el => el.value);
+            if (filasSelecionadas.length === 0) return alert("Selecione ao menos uma fila.");
+
+            localStorage.setItem('painel_empresa', empresa);
+            localStorage.setItem('painel_cor', cor);
+            localStorage.setItem('painel_unidade', unidade);
+            localStorage.setItem('painel_filas', JSON.stringify(filasSelecionadas));
+
+            if (logoInput.files && logoInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    localStorage.setItem('painel_logo', e.target.result);
+                    aplicarConfiguracoesVisuais();
+                };
+                reader.readAsDataURL(logoInput.files[0]);
+            } else {
+                aplicarConfiguracoesVisuais();
+            }
+
+            configModal.hide();
+            buscarDadosPainel();
+        });
+
+        function aplicarConfiguracoesVisuais() {
+            const cor = localStorage.getItem('painel_cor') || '#4a708b';
+            const unidade = localStorage.getItem('painel_unidade') || 'NOME DA UNIDADE';
+            const logo = localStorage.getItem('painel_logo');
+
+            document.getElementById('topBar').style.backgroundColor = cor;
+            document.getElementById('txtUnidade').textContent = unidade;
+            
+            const imgEl = document.getElementById('imgLogo');
+            if(logo) {
+                imgEl.src = logo;
+                imgEl.style.display = 'block';
+            } else {
+                imgEl.style.display = 'none';
+            }
+        }
+
+        window.onload = () => {
+            const emp = localStorage.getItem('painel_empresa');
+            const filasStr = localStorage.getItem('painel_filas');
+            if (filasStr) filasSelecionadas = JSON.parse(filasStr);
+
+            if (emp) {
+                document.getElementById('configEmpresa').value = emp;
+                document.getElementById('configCor').value = localStorage.getItem('painel_cor') || '#4a708b';
+                document.getElementById('configUnidade').value = localStorage.getItem('painel_unidade') || '';
+                
+                document.getElementById('configEmpresa').dispatchEvent(new Event('change'));
+                
+                aplicarConfiguracoesVisuais();
+                
+                document.getElementById('btnFecharModal').style.display = 'block';
+                document.getElementById('btnCancelarConfig').style.display = 'inline-block';
+                
+                document.getElementById('alertaAudio').style.display = 'block';
+            } else {
+                configModal.show();
+            }
+
+            setInterval(buscarDadosPainel, 3000);
+            buscarDadosPainel();
+        };
+    </script>
+</body>
+</html>

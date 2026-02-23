@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Filas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        body { background-color: #f4f6f9; }
+        .top-bar { background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .content-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar" style="background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+    <div style="display: flex; align-items: center; gap: 30px;">
+        <h5 style="margin: 0; font-weight: bold;">Painel de Senhas</h5>
+        
+        <nav style="display: flex; gap: 20px;">
+            <a href="/chamada/" style="color: white; text-decoration: none; font-size: 15px;">Atendimento</a>
+            <a href="/relatorios/" style="color: white; text-decoration: none; font-size: 15px;">Relatórios</a>
+            
+            {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
+                <a href="/gestao/filas/" style="color: white; text-decoration: none; font-size: 15px;">Filas</a>
+                <a href="/gestao/empresas/" style="color: white; text-decoration: none; font-size: 15px;">Empresas</a>
+                <a href="/gestao/usuarios/" style="color: white; text-decoration: none; font-size: 15px;">Usuários</a>
+            {% endif %}
+        </nav>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <span style="font-size: 14px;">Usuário: {{ request.user.username }}</span>
+        
+        <a href="/alterar-senha/" style="color: white; border: 1px solid #bdc3c7; padding: 6px 12px; text-decoration: none; border-radius: 4px; font-size: 13px;">Alterar Senha</a>
+        
+        <form action="/logout/" method="post" style="margin: 0;">
+            {% csrf_token %}
+            <button type="submit" style="background-color: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px;">Sair</button>
+        </form>
+    </div>
+</div>
+
+    <div class="container mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Filas de Atendimento</h4>
+            <button class="btn btn-primary" onclick="abrirModalNova()">
+                <i class="bi bi-plus-lg me-1"></i> Nova Fila
+            </button>
+        </div>
+
+        <div class="content-card">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Empresa</th>
+                            <th>Descrição da Fila</th>
+                            <th>Prefixo</th>
+                            <th>Nº Inicial</th>
+                            <th>Status</th>
+                            <th class="text-end">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in filas %}
+                        <tr>
+                            <td>{{ fila.empresa.nome }}</td>
+                            <td class="fw-bold">{{ fila.nome }}</td>
+                            <td>{{ fila.prefixo }}</td>
+                            <td>{{ fila.numero_inicial }}</td>
+                            <td>
+                                {% if fila.ativo %}
+                                    <span class="badge bg-success">Ativa</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Inativa</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-outline-primary me-1 btn-editar" 
+                                    data-id="{{ fila.id }}"
+                                    data-empresa="{{ fila.empresa_id }}"
+                                    data-nome="{{ fila.nome }}"
+                                    data-prefixo="{{ fila.prefixo }}"
+                                    data-numero="{{ fila.numero_inicial }}"
+                                    data-normal="{{ fila.emite_normal|yesno:'true,false' }}"
+                                    data-preferencial="{{ fila.emite_preferencial|yesno:'true,false' }}"
+                                    data-pref80="{{ fila.emite_preferencial_80|yesno:'true,false' }}"
+                                    data-ativo="{{ fila.ativo|yesno:'true,false' }}"
+                                    onclick="abrirModalEditar(this)" title="Editar">
+                                    <i class="bi bi-pencil-fill"></i>
+                                </button>
+                                
+                                <button class="btn btn-sm btn-outline-danger" 
+                                    data-id="{{ fila.id }}" 
+                                    onclick="excluirFila(this.dataset.id)" title="Excluir">
+                                    <i class="bi bi-trash-fill"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">Nenhuma fila cadastrada no sistema.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalFila" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloModal">Cadastro de Fila</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formFila">
+                        <input type="hidden" id="filaId">
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label class="form-label text-danger">Empresa *</label>
+                                <select class="form-select" id="empresaId" required>
+                                    <option value="">Selecione...</option>
+                                    {% for emp in empresas %}
+                                        <option value="{{ emp.id }}">{{ emp.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label text-danger">Descrição *</label>
+                                <input type="text" class="form-control" id="nomeFila" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label text-danger">Prefixo *</label>
+                                <input type="text" class="form-control" id="prefixoFila" maxlength="5" required placeholder="Ex: CL">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label text-danger">Nº Inicial *</label>
+                                <input type="number" class="form-control" id="numeroInicial" required value="1" min="1">
+                            </div>
+                        </div>
+
+                        <div class="mb-3 border p-3 rounded bg-light">
+                            <label class="form-label fw-bold mb-2">Opções de Emissão no Totem:</label>
+                            <div class="d-flex flex-wrap gap-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="emiteNormal" checked>
+                                    <label class="form-check-label" for="emiteNormal">Atendimento Normal</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="emitePreferencial">
+                                    <label class="form-check-label" for="emitePreferencial">Atendimento Preferencial</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="emitePref80">
+                                    <label class="form-check-label" for="emitePref80">Preferencial +80 Anos</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-check form-switch mt-3">
+                            <input class="form-check-input" type="checkbox" id="filaAtiva" checked>
+                            <label class="form-check-label" for="filaAtiva">Fila Ativa no Sistema</label>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="salvarFila()">Salvar Cadastro</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const modalFila = new bootstrap.Modal(document.getElementById('modalFila'));
+
+        function limparFormulario() {
+            document.getElementById('filaId').value = '';
+            document.getElementById('empresaId').value = '';
+            document.getElementById('nomeFila').value = '';
+            document.getElementById('prefixoFila').value = '';
+            document.getElementById('numeroInicial').value = '1';
+            document.getElementById('emiteNormal').checked = true;
+            document.getElementById('emitePreferencial').checked = false;
+            document.getElementById('emitePref80').checked = false;
+            document.getElementById('filaAtiva').checked = true;
+        }
+
+        function abrirModalNova() {
+            limparFormulario();
+            document.getElementById('tituloModal').textContent = 'Nova Fila';
+            modalFila.show();
+        }
+
+        function abrirModalEditar(botao) {
+            document.getElementById('filaId').value = botao.dataset.id;
+            document.getElementById('empresaId').value = botao.dataset.empresa;
+            document.getElementById('nomeFila').value = botao.dataset.nome;
+            document.getElementById('prefixoFila').value = botao.dataset.prefixo;
+            document.getElementById('numeroInicial').value = botao.dataset.numero;
+            document.getElementById('emiteNormal').checked = botao.dataset.normal === 'true';
+            document.getElementById('emitePreferencial').checked = botao.dataset.preferencial === 'true';
+            document.getElementById('emitePref80').checked = botao.dataset.pref80 === 'true';
+            document.getElementById('filaAtiva').checked = botao.dataset.ativo === 'true';
+            
+            document.getElementById('tituloModal').textContent = 'Editar Fila';
+            modalFila.show();
+        }
+
+        function salvarFila() {
+            const form = document.getElementById('formFila');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const payload = {
+                id: document.getElementById('filaId').value || null,
+                empresa_id: document.getElementById('empresaId').value,
+                nome: document.getElementById('nomeFila').value.toUpperCase(),
+                prefixo: document.getElementById('prefixoFila').value.toUpperCase(),
+                numero_inicial: document.getElementById('numeroInicial').value,
+                emite_normal: document.getElementById('emiteNormal').checked,
+                emite_preferencial: document.getElementById('emitePreferencial').checked,
+                emite_preferencial_80: document.getElementById('emitePref80').checked,
+                ativo: document.getElementById('filaAtiva').checked
+            };
+
+            fetch('/api/filas/salvar/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(res => res.json()).then(data => {
+                if(data.sucesso) {
+                    location.reload();
+                } else {
+                    alert('Erro ao salvar: ' + data.erro);
+                }
+            });
+        }
+
+        function excluirFila(id) {
+            if(confirm('Tem certeza que deseja excluir essa fila?')) {
+                fetch('/api/filas/excluir/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: id })
+                }).then(res => res.json()).then(data => {
+                    if(data.sucesso) {
+                        location.reload();
+                    } else {
+                        alert('Erro ao excluir: ' + data.erro);
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Totem Autoatendimento</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    
+    <style>
+        body { background-color: #f8f9fa; }
+        .top-bar { background-color: #4a708b; color: white; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; transition: background-color 0.3s; }
+        .config-icons i { font-size: 1.5rem; cursor: pointer; margin-left: 15px; }
+        
+        /* Botões */
+        .btn-fila { font-size: 2rem; font-weight: bold; padding: 20px; margin-bottom: 20px; width: 100%; max-width: 600px; background-color: #4a708b; color: white; border: none; transition: background-color 0.3s; display: block; }
+        .btn-fila:hover { opacity: 0.9; color: white; }
+        
+        .btn-prioridade { height: 100%; min-height: 250px; background-color: #4a708b; color: white; border: none; padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: background-color 0.3s; width: 100%; border-radius: 8px;}
+        .btn-prioridade:hover { opacity: 0.9; color: white; }
+        .titulo-prioridade { font-size: 2rem; font-weight: bold; margin-bottom: 10px; }
+        .texto-lei { font-size: 0.85rem; line-height: 1.2; text-align: center; font-weight: normal; }
+        
+        #areaBotoesFilas { display: flex; flex-direction: column; align-items: center; }
+        .btn-voltar { color: #4a708b; font-size: 4rem; cursor: pointer; transition: color 0.3s; }
+        .btn-voltar:hover { opacity: 0.7; }
+
+        /* Estilos da Tela de Sucesso (Tela 3) */
+        .senha-destaque { font-size: 6rem; font-weight: bold; margin: 20px 0; }
+
+        /* Configuração de Ocultação Padrão do Cupom */
+        #cupomImpressao { display: none; }
+
+        /* MÁGICA DA IMPRESSORA: Quando o comando imprimir for acionado, esconde tudo e mostra só o cupom */
+        @media print {
+            body * { visibility: hidden; } /* Esconde o Totem */
+            
+            #cupomImpressao, #cupomImpressao * { visibility: visible; } /* Mostra o Cupom */
+            
+            #cupomImpressao {
+                display: block;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%; /* Largura total do rolo da impressora */
+                text-align: center;
+                font-family: Arial, sans-serif;
+                color: black;
+            }
+            .print-senha { font-size: 3.5rem; font-weight: bold; margin: 10px 0; }
+            .print-empresa { font-size: 1.2rem; font-weight: bold; margin-bottom: 5px; }
+            .print-info { font-size: 1rem; margin: 2px 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar" id="topBar">
+        <h5 class="mb-0">Totem Autoatendimento</h5>
+        <div class="config-icons">
+            <i class="bi bi-gear-fill" id="btnConfig" title="Configurações"></i>
+            <i class="bi bi-fullscreen" id="btnFullscreen" title="Tela Cheia"></i>
+            <span id="relogio" class="ms-3" style="font-size: 1.2rem;"></span>
+        </div>
+    </div>
+
+    <div class="container text-center mt-5" id="telaFilas">
+        <h4 class="mb-5" id="tituloInstrucao">Selecione uma fila para gerar senha.</h4>
+        <div id="areaBotoesFilas"></div>
+    </div>
+
+    <div class="container text-center mt-4" id="telaPrioridades" style="display: none;">
+        <h3 class="mb-1" id="nomeFilaSelecionada"></h3>
+        <h5 class="mb-4">Selecione um tipo de atendimento</h5>
+        <div class="row justify-content-center align-items-stretch" id="areaBotoesPrioridade"></div>
+        <div class="mt-5"><i class="bi bi-arrow-left btn-voltar" id="btnVoltarTela1" title="Voltar"></i></div>
+    </div>
+
+    <div class="container text-center mt-5" id="telaSucesso" style="display: none;">
+        <h3>Senha</h3>
+        <div class="senha-destaque" id="senhaGeradaExibicao">--</div>
+        <h5>Impressa com Sucesso.</h5>
+        <h5>Aguarde sua chamada.</h5>
+        <div class="mt-5"><i class="bi bi-arrow-left btn-voltar" id="btnVoltarTelaInicio" title="Voltar ao Início"></i></div>
+    </div>
+
+    <div id="cupomImpressao">
+        <div class="print-empresa" id="printEmpresa">NOME DA UNIDADE</div>
+        <div class="print-info" id="printFila">FILA</div>
+        <div class="print-info" id="printPrioridade">PRIORIDADE</div>
+        <div class="print-senha" id="printSenha">--</div>
+        <div class="print-info" id="printData">DATA E HORA</div>
+        <div class="print-info mt-2">Aguarde ser chamado no painel.</div>
+        <br><br><br> </div>
+
+    <div class="modal fade" id="configModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Configurações do Totem</h5>
+            <button type="button" class="btn-close" id="btnFecharModal" aria-label="Close" style="display: none;"></button>
+          </div>
+          <div class="modal-body">
+            <form id="formConfig">
+              <div class="mb-3">
+                <label class="form-label">Empresa</label>
+                <select class="form-select" id="configEmpresa">
+                    <option value="">Selecione uma empresa</option>
+                    {% for empresa in empresas %}
+                        <option value="{{ empresa.id }}">{{ empresa.nome }}</option>
+                    {% endfor %}
+                </select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Cor do Tema</label>
+                <div class="d-flex align-items-center">
+                    <input type="color" class="form-control form-control-color me-2" id="configCor" value="#4a708b">
+                    <input type="text" class="form-control" id="configCorHex" value="#4a708b" style="width: 150px;">
+                </div>
+              </div>
+            </form>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="btnCancelarConfig" style="display: none;">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="btnSalvarConfig">Salvar Configurações</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script id="filas-data" type="application/json">{{ filas_json|safe }}</script>
+
+    <script>
+        const filasDataElement = document.getElementById('filas-data').textContent;
+        const todasAsFilas = filasDataElement ? JSON.parse(filasDataElement) : [];
+        let filaSelecionadaAtual = null;
+        let tempoRetorno = null;
+
+        // Elementos
+        const telaFilas = document.getElementById('telaFilas');
+        const telaPrioridades = document.getElementById('telaPrioridades');
+        const telaSucesso = document.getElementById('telaSucesso');
+
+        // Relógio e Tela Cheia
+        const relogioSpan = document.getElementById('relogio');
+        function atualizarRelogio() {
+            const agora = new Date();
+            relogioSpan.textContent = agora.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+        }
+        setInterval(atualizarRelogio, 1000); atualizarRelogio();
+
+        document.getElementById('btnFullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else document.exitFullscreen();
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            const disp = document.fullscreenElement ? 'none' : 'inline-block';
+            document.getElementById('btnFullscreen').style.display = disp;
+            document.getElementById('btnConfig').style.display = disp;
+        });
+
+        // Lógica de Telas
+        function renderizarFilas() {
+            const areaBotoes = document.getElementById('areaBotoesFilas');
+            const empresaIdSalva = localStorage.getItem('totem_empresa');
+            const corSalva = localStorage.getItem('totem_cor') || '#4a708b';
+            areaBotoes.innerHTML = ''; 
+
+            if (!empresaIdSalva) return;
+
+            const filasDaEmpresa = todasAsFilas.filter(fila => fila.empresa_id == empresaIdSalva);
+            filasDaEmpresa.forEach(fila => {
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-fila shadow-sm';
+                btn.textContent = fila.nome;
+                btn.style.backgroundColor = corSalva;
+                btn.onclick = () => abrirTelaPrioridades(fila);
+                areaBotoes.appendChild(btn);
+            });
+        }
+
+        function abrirTelaPrioridades(fila) {
+            filaSelecionadaAtual = fila;
+            const corSalva = localStorage.getItem('totem_cor') || '#4a708b';
+            document.getElementById('nomeFilaSelecionada').textContent = fila.nome;
+            const areaBotoes = document.getElementById('areaBotoesPrioridade');
+            areaBotoes.innerHTML = '';
+
+            let qtdBotoes = (fila.emite_normal ? 1 : 0) + (fila.emite_preferencial ? 1 : 0) + (fila.emite_preferencial_80 ? 1 : 0);
+            let colClass = qtdBotoes === 3 ? 'col-md-4' : (qtdBotoes === 2 ? 'col-md-5' : 'col-md-6');
+
+            if (fila.emite_normal) areaBotoes.innerHTML += criarBotaoPrioridade(corSalva, 'N', 'Atendimento Normal', '', colClass);
+            if (fila.emite_preferencial) areaBotoes.innerHTML += criarBotaoPrioridade(corSalva, 'P', 'Atendimento Preferencial', 'Pessoas portadoras de deficiência, idosos, gestantes, lactantes, obesos... Lei 10.048', colClass);
+            if (fila.emite_preferencial_80) areaBotoes.innerHTML += criarBotaoPrioridade(corSalva, 'P80', 'Atendimento Preferencial<br>acima de 80 anos', 'Lei Federal 13.466 de 12/07/2017.', colClass);
+
+            telaFilas.style.display = 'none';
+            telaPrioridades.style.display = 'block';
+        }
+
+        function criarBotaoPrioridade(cor, tipo, titulo, lei, colClass) {
+            return `
+                <div class="${colClass} p-2">
+                    <button class="btn-prioridade shadow" style="background-color: ${cor}" onclick="gerarSenha('${tipo}')">
+                        <span class="titulo-prioridade text-center">${titulo}</span>
+                        <span class="texto-lei mt-2">${lei}</span>
+                    </button>
+                </div>`;
+        }
+
+        function voltarParaInicio() {
+            clearTimeout(tempoRetorno);
+            telaPrioridades.style.display = 'none';
+            telaSucesso.style.display = 'none';
+            telaFilas.style.display = 'block';
+            filaSelecionadaAtual = null;
+        }
+
+        document.getElementById('btnVoltarTela1').addEventListener('click', voltarParaInicio);
+        document.getElementById('btnVoltarTelaInicio').addEventListener('click', voltarParaInicio);
+
+        // Comunicação com o Servidor (Back-end)
+        function gerarSenha(tipoPrioridade) {
+            // Evita duplos cliques
+            telaPrioridades.style.display = 'none'; 
+
+            fetch('/api/gerar-senha/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    fila_id: filaSelecionadaAtual.id,
+                    prioridade: tipoPrioridade
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if(data.sucesso) {
+                    // Preenche a Tela de Sucesso
+                    document.getElementById('senhaGeradaExibicao').textContent = data.senha;
+                    document.getElementById('senhaGeradaExibicao').style.color = localStorage.getItem('totem_cor') || '#4a708b';
+                    
+                    // Preenche o Cupom Invisível da Impressora
+                    document.getElementById('printEmpresa').textContent = data.empresa;
+                    document.getElementById('printFila').textContent = data.fila;
+                    document.getElementById('printPrioridade').textContent = data.prioridade_texto;
+                    document.getElementById('printSenha').textContent = data.senha;
+                    document.getElementById('printData').textContent = data.data_hora;
+
+                    // Exibe a tela de sucesso
+                    telaSucesso.style.display = 'block';
+
+                    // Aciona a impressora do navegador
+                    window.print();
+
+                    // Após 5 segundos, volta automaticamente para o início
+                    tempoRetorno = setTimeout(voltarParaInicio, 5000);
+                } else {
+                    alert("Erro ao gerar senha: " + data.erro);
+                    voltarParaInicio();
+                }
+            })
+            .catch(error => {
+                alert("Erro de comunicação com o servidor.");
+                voltarParaInicio();
+            });
+        }
+
+        // --- CONFIGURAÇÕES ---
+        const configModal = new bootstrap.Modal(document.getElementById('configModal'));
+        document.getElementById('btnConfig').addEventListener('click', () => configModal.show());
+        document.getElementById('btnFecharModal').addEventListener('click', () => configModal.hide());
+        document.getElementById('btnCancelarConfig').addEventListener('click', () => configModal.hide());
+
+        document.getElementById('btnSalvarConfig').addEventListener('click', () => {
+            const empresa = document.getElementById('configEmpresa').value;
+            let cor = document.getElementById('configCorHex').value;
+            if (!empresa) return alert("Selecione uma empresa.");
+            
+            localStorage.setItem('totem_empresa', empresa);
+            localStorage.setItem('totem_cor', /^#[0-9A-F]{6}$/i.test(cor) ? cor : '#4a708b');
+
+            aplicarCores(localStorage.getItem('totem_cor'));
+            renderizarFilas(); 
+            voltarParaInicio();
+            configModal.hide();
+        });
+
+        function aplicarCores(cor) {
+            document.getElementById('topBar').style.backgroundColor = cor;
+            document.querySelectorAll('.btn-voltar').forEach(btn => btn.style.color = cor);
+            document.querySelectorAll('.btn-fila, .btn-prioridade').forEach(btn => btn.style.backgroundColor = cor);
+            document.getElementById('senhaGeradaExibicao').style.color = cor;
+        }
+
+        window.onload = () => {
+            const cor = localStorage.getItem('totem_cor') || '#4a708b';
+            const emp = localStorage.getItem('totem_empresa');
+            
+            document.getElementById('configCor').value = cor;
+            document.getElementById('configCorHex').value = cor;
+            aplicarCores(cor);
+
+            if (emp) {
+                document.getElementById('configEmpresa').value = emp;
+                renderizarFilas();
+                document.getElementById('btnFecharModal').style.display = 'block';
+                document.getElementById('btnCancelarConfig').style.display = 'inline-block';
+            } else {
+                configModal.show();
+            }
+        };
+    </script>
+</body>
+</html>

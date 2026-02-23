@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Empresas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        body { background-color: #f4f6f9; }
+        .top-bar { background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .nav-links a { color: #bdc3c7; text-decoration: none; margin-right: 15px; font-weight: 500; transition: color 0.3s; }
+        .nav-links a:hover, .nav-links a.active { color: white; }
+        .content-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar" style="background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+    <div style="display: flex; align-items: center; gap: 30px;">
+        <h5 style="margin: 0; font-weight: bold;">Painel de Senhas</h5>
+        
+        <nav style="display: flex; gap: 20px;">
+            <a href="/chamada/" style="color: white; text-decoration: none; font-size: 15px;">Atendimento</a>
+            <a href="/relatorios/" style="color: white; text-decoration: none; font-size: 15px;">Relatórios</a>
+            
+            {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
+                <a href="/gestao/filas/" style="color: white; text-decoration: none; font-size: 15px;">Filas</a>
+                <a href="/gestao/empresas/" style="color: white; text-decoration: none; font-size: 15px;">Empresas</a>
+                <a href="/gestao/usuarios/" style="color: white; text-decoration: none; font-size: 15px;">Usuários</a>
+            {% endif %}
+        </nav>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <span style="font-size: 14px;">Usuário: {{ request.user.username }}</span>
+        
+        <a href="/alterar-senha/" style="color: white; border: 1px solid #bdc3c7; padding: 6px 12px; text-decoration: none; border-radius: 4px; font-size: 13px;">Alterar Senha</a>
+        
+        <form action="/logout/" method="post" style="margin: 0;">
+            {% csrf_token %}
+            <button type="submit" style="background-color: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px;">Sair</button>
+        </form>
+    </div>
+</div>
+
+    <div class="container mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Empresas Cadastradas</h4>
+            <button class="btn btn-primary" onclick="abrirModalNova()">
+                <i class="bi bi-plus-lg me-1"></i> Nova Empresa
+            </button>
+        </div>
+
+        <div class="content-card">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Nome da Empresa / Unidade</th>
+                            <th>Status</th>
+                            <th class="text-end">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for empresa in empresas %}
+                        <tr>
+                            <td class="fw-bold">{{ empresa.nome }}</td>
+                            <td>
+                                {% if empresa.ativo %}
+                                    <span class="badge bg-success">Ativa</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Inativa</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-outline-primary me-1" 
+                                    data-id="{{ empresa.id }}"
+                                    data-nome="{{ empresa.nome }}"
+                                    data-ativo="{{ empresa.ativo|yesno:'true,false' }}"
+                                    onclick="abrirModalEditar(this)" title="Editar">
+                                    <i class="bi bi-pencil-fill"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" 
+                                    data-id="{{ empresa.id }}" 
+                                    onclick="excluirEmpresa(this.dataset.id)" title="Excluir">
+                                    <i class="bi bi-trash-fill"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center py-4 text-muted">Nenhuma empresa cadastrada no sistema.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalEmpresa" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloModal">Cadastro de Empresa</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formEmpresa">
+                        <input type="hidden" id="empresaId">
+                        
+                        <div class="mb-3">
+                            <label class="form-label text-danger">Nome da Empresa / Unidade *</label>
+                            <input type="text" class="form-control" id="nomeEmpresa" required placeholder="Ex: Unidade Centro">
+                        </div>
+
+                        <div class="form-check form-switch mt-3">
+                            <input class="form-check-input" type="checkbox" id="empresaAtiva" checked>
+                            <label class="form-check-label" for="empresaAtiva">Empresa Ativa no Sistema</label>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="salvarEmpresa()">Salvar Cadastro</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const modalEmpresa = new bootstrap.Modal(document.getElementById('modalEmpresa'));
+
+        function limparFormulario() {
+            document.getElementById('empresaId').value = '';
+            document.getElementById('nomeEmpresa').value = '';
+            document.getElementById('empresaAtiva').checked = true;
+        }
+
+        function abrirModalNova() {
+            limparFormulario();
+            document.getElementById('tituloModal').textContent = 'Nova Empresa';
+            modalEmpresa.show();
+        }
+
+        function abrirModalEditar(botao) {
+            document.getElementById('empresaId').value = botao.dataset.id;
+            document.getElementById('nomeEmpresa').value = botao.dataset.nome;
+            document.getElementById('empresaAtiva').checked = botao.dataset.ativo === 'true';
+            
+            document.getElementById('tituloModal').textContent = 'Editar Empresa';
+            modalEmpresa.show();
+        }
+
+        function salvarEmpresa() {
+            const form = document.getElementById('formEmpresa');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const payload = {
+                id: document.getElementById('empresaId').value || null,
+                nome: document.getElementById('nomeEmpresa').value.trim(),
+                ativo: document.getElementById('empresaAtiva').checked
+            };
+
+            fetch('/api/empresas/salvar/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(res => res.json()).then(data => {
+                if(data.sucesso) {
+                    location.reload();
+                } else {
+                    alert('Erro ao salvar: ' + data.erro);
+                }
+            });
+        }
+
+        function excluirEmpresa(id) {
+            if(confirm('Atenção: Excluir esta empresa pode afetar as filas vinculadas a ela. Tem certeza que deseja prosseguir?')) {
+                fetch('/api/empresas/excluir/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: id })
+                }).then(res => res.json()).then(data => {
+                    if(data.sucesso) {
+                        location.reload();
+                    } else {
+                        alert('Erro ao excluir: ' + data.erro);
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
