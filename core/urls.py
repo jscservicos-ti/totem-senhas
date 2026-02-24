@@ -4,6 +4,9 @@ from . import views
 
 urlpatterns = [
 
+    # Rota raiz: joga o usuário automaticamente para a tela de atendimento/login
+    path('', views.chamada_senhas, name='home'),
+
     # --- AUTENTICAÇÃO ---
     path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='/login/'), name='logout'),
