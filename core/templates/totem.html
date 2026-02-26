@@ -33,20 +33,40 @@
 
         /* MÁGICA DA IMPRESSORA: Quando o comando imprimir for acionado, esconde tudo e mostra só o cupom */
         @media print {
-            body * { visibility: hidden; } /* Esconde o Totem */
+            /* 1. Zera margens e altura do navegador para evitar a página em branco */
+            @page { margin: 0; }
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                height: auto !important; 
+                min-height: auto !important;
+                overflow: hidden !important;
+                background-color: white !important;
+            }
+
+            /* 2. Esconde o Totem */
+            body * { visibility: hidden; display: none !important; } 
             
-            #cupomImpressao, #cupomImpressao * { visibility: visible; } /* Mostra o Cupom */
+            /* 3. Mostra e posiciona apenas o Cupom */
+            #cupomImpressao, #cupomImpressao * { 
+                visibility: visible; 
+                display: block !important; 
+            }
             
             #cupomImpressao {
-                display: block;
                 position: absolute;
                 left: 0;
                 top: 0;
+                margin: 0 !important;
+                padding: 5px !important;
                 width: 100%; /* Largura total do rolo da impressora */
                 text-align: center;
                 font-family: Arial, sans-serif;
                 color: black;
+                page-break-after: avoid !important;
             }
+            
+            /* 4. Estilos do texto do cupom */
             .print-senha { font-size: 3.5rem; font-weight: bold; margin: 10px 0; }
             .print-empresa { font-size: 1.2rem; font-weight: bold; margin-bottom: 5px; }
             .print-info { font-size: 1rem; margin: 2px 0; }
