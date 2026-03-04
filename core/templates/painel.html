@@ -25,21 +25,25 @@
         
         .current-call { width: 65%; display: flex; flex-direction: column; justify-content: center; align-items: center; border-right: 2px solid #bdc3c7; padding: 40px; }
         .label-senha { font-size: 3rem; color: #2c3e50; font-weight: bold; }
-        .value-senha { font-size: 10rem; font-weight: bold; color: #000; margin: 20px 0; line-height: 1; }
+        
+        /* ATENÇÃO: A fonte do valor agora é controlada via JS para caber nomes grandes */
+        .value-senha { font-weight: bold; color: #000; margin: 20px 0; line-height: 1.1; text-align: center; }
+        
         .label-sala { font-size: 3rem; color: #2c3e50; font-weight: bold; margin-top: 30px; }
         .value-sala { font-size: 6rem; font-weight: bold; color: #000; }
 
         .history-call { width: 35%; padding: 20px; display: flex; flex-direction: column; }
         .history-item { display: flex; justify-content: space-between; align-items: center; background: white; padding: 20px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
-        .hist-senha { font-size: 3rem; font-weight: bold; color: #000; }
+        .hist-senha { font-weight: bold; color: #000; }
         .hist-sala { font-size: 2rem; color: #7f8c8d; font-weight: bold; }
 
         #flashOverlay {
             position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
             display: none; flex-direction: column; justify-content: center; align-items: center;
-            z-index: 9999; text-align: center;
+            z-index: 9999; text-align: center; padding: 20px;
         }
-        .flash-senha { font-size: 15rem; font-weight: bold; color: white; margin: 0; line-height: 1; text-shadow: 4px 4px 10px rgba(0,0,0,0.5); }
+        /* A fonte do flash também será ajustada via JS */
+        .flash-senha { font-weight: bold; color: white; margin: 0; line-height: 1.1; text-shadow: 4px 4px 10px rgba(0,0,0,0.5); width: 100%; word-wrap: break-word;}
         .flash-sala { font-size: 8rem; font-weight: bold; color: white; margin-top: 20px; text-shadow: 4px 4px 10px rgba(0,0,0,0.5); }
         
         @keyframes piscar {
@@ -85,8 +89,8 @@
     <div class="content-area">
         <div class="current-call">
             <div class="label-senha">SENHA</div>
-            <div class="value-senha" id="atualSenha">---</div>
-            <div class="label-sala">SALA</div>
+            <div class="value-senha" id="atualSenha" style="font-size: 10rem;">---</div>
+            <div class="label-sala">LOCAL</div>
             <div class="value-sala" id="atualSala">---</div>
         </div>
         <div class="history-call" id="areaHistorico"></div>
@@ -148,7 +152,7 @@
     <script>
         const filasDataElement = document.getElementById('filas-data').textContent;
         const todasAsFilas = filasDataElement ? JSON.parse(filasDataElement) : [];
-        let ultimaChamadaTimestamp = null; // <- NOVA LÓGICA DE CONTROLE
+        let ultimaChamadaTimestamp = null; 
         let filasSelecionadas = [];
         let audioDesbloqueado = false;
 
@@ -168,7 +172,7 @@
                 }).catch(e => {
                     alerta.classList.remove('alert-warning');
                     alerta.classList.add('alert-danger');
-                    alerta.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i><strong>Erro:</strong> O arquivo "som_senha.mp3" não foi encontrado. Verifique o nome e se ele está dentro da pasta <b>core/static/audio/</b> no VS Code.';
+                    alerta.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i><strong>Erro:</strong> O arquivo "som_senha.mp3" não foi encontrado.';
                 });
             }
         });
@@ -209,31 +213,57 @@
         function atualizarTela(data) {
             const areaHistorico = document.getElementById('areaHistorico');
             areaHistorico.innerHTML = '';
+            
+            // --- ATUALIZAÇÃO: Histórico com ajuste de fonte ---
             data.ultimas.forEach(item => {
+                const tamanhoFonte = item.tipo_chamada === 'NOME' ? '1.5rem' : '3rem';
                 areaHistorico.innerHTML += `
                     <div class="history-item">
-                        <div class="hist-senha">${item.codigo}</div>
+                        <div class="hist-senha" style="font-size: ${tamanhoFonte}">${item.codigo}</div>
                         <div class="hist-sala">${item.guiche}</div>
                     </div>
                 `;
             });
 
             if (data.atual) {
-                document.getElementById('atualSenha').textContent = data.atual.codigo;
-                document.getElementById('atualSala').textContent = data.atual.guiche;
+                const elSenha = document.getElementById('atualSenha');
+                const elSala = document.getElementById('atualSala');
+                const elLabel = document.querySelector('.label-senha');
+                
+                elSenha.textContent = data.atual.codigo;
+                elSala.textContent = data.atual.guiche;
 
-                // NOVA REGRA: O painel compara se a hora da chamada mudou
+                // --- ATUALIZAÇÃO: Detecção de Nome vs Senha ---
+                const isNome = data.atual.tipo_chamada === 'NOME';
+                
+                if (isNome) {
+                    elLabel.textContent = 'PACIENTE';
+                    elSenha.style.fontSize = '5rem'; // Fonte menor para nomes
+                } else {
+                    elLabel.textContent = 'SENHA';
+                    elSenha.style.fontSize = '10rem'; // Fonte original para senhas
+                }
+
                 if (ultimaChamadaTimestamp !== null && ultimaChamadaTimestamp !== data.atual.hora_chamada) {
-                    dispararAlerta(data.atual.codigo, data.atual.guiche);
+                    dispararAlerta(data.atual.codigo, data.atual.guiche, isNome);
                 }
                 ultimaChamadaTimestamp = data.atual.hora_chamada;
             }
         }
 
-        function dispararAlerta(senha, sala) {
+        function dispararAlerta(texto, sala, isNome) {
             const overlay = document.getElementById('flashOverlay');
-            document.getElementById('flashSenhaTexto').textContent = senha;
+            const elFlashSenha = document.getElementById('flashSenhaTexto');
+            
+            elFlashSenha.textContent = texto;
             document.getElementById('flashSalaTexto').textContent = sala;
+            
+            // --- ATUALIZAÇÃO: Ajuste de fonte no Flash ---
+            if (isNome) {
+                elFlashSenha.style.fontSize = '6rem';
+            } else {
+                elFlashSenha.style.fontSize = '15rem';
+            }
             
             document.documentElement.style.setProperty('--cor-tema', localStorage.getItem('painel_cor') || '#4a708b');
             

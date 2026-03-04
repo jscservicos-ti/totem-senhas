@@ -1,18 +1,16 @@
-"""
-Django settings for setup project.
-"""
 from pathlib import Path
+from decouple import config, Csv # <--- IMPORTANTE
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-chave-de-desenvolvimento-padrao'
+# A chave agora vem do arquivo .env
+SECRET_KEY = config('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# O Debug também vem do arquivo .env (converte para booleano)
+DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = ['*']
+# Lê a lista separada por vírgula no .env
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='127.0.0.1', cast=Csv())
 
 # Application definition
 INSTALLED_APPS = [
@@ -85,19 +83,19 @@ USE_I18N = True
 USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
-# CORREÇÃO AQUI: As barras evitam que o Django se perca nos endereços das pastas
 STATIC_URL = '/static/'
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Modelo de Usuário Personalizado
 AUTH_USER_MODEL = 'core.Usuario'
 
 # --- CONFIGURAÇÕES DE AUTENTICAÇÃO ---
 LOGIN_URL = '/login/'
-LOGIN_REDIRECT_URL = '/chamada/'
-LOGOUT_REDIRECT_URL = '/login/'
 
-LOGIN_REDIRECT_URL = '/chamada/'
-LOGIN_URL = '/login/'
+# AQUI ESTÁ A CORREÇÃO:
+# Aponta para a rota 'inicio' (definida no urls.py), que executa a lógica de redirecionamento no views.py
+LOGIN_REDIRECT_URL = 'inicio' 
+
 LOGOUT_REDIRECT_URL = '/login/'

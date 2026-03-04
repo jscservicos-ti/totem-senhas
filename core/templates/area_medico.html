@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atendimentos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        body { background-color: #f4f6f9; }
+        .top-bar { background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .sidebar { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); height: 100%; }
+        .table-container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        
+        .tr-selecionada { 
+            background-color: #cfe2ff !important; 
+            border-left: 6px solid #0d6efd !important; 
+        }
+
+        .badge-aguardando { background-color: #3498db; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
+        .badge-chamando { background-color: #f39c12; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
+        .badge-finalizada { background-color: #28a745; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
+        .badge-nao-compareceu { background-color: #e74c3c; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
+        
+        .box-local { background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 15px; margin-top: 25px; text-align: center; }
+
+        .nav-link-custom { color: #bdc3c7; text-decoration: none; margin-right: 15px; transition: 0.3s; }
+        .nav-link-custom:hover, .nav-link-custom.active { color: white; font-weight: bold; }
+        .dropdown-menu { border: none; border-radius: 8px; margin-top: 10px; }
+
+        .btn-decisao {
+            height: 80px; font-size: 1.1rem; font-weight: bold; display: flex; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div style="display: flex; align-items: center; gap: 30px;">
+            <h5 style="margin: 0; font-weight: bold;">Atendimentos</h5>
+            <nav style="display: flex; align-items: center;">
+                
+                {% if request.user.perfil == 'RECEPCIONISTA' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <a href="/chamada/" class="nav-link-custom">Recepção</a>
+                {% endif %}
+
+                {% if request.user.perfil == 'CONSULTORIO' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <a href="/medico/" class="nav-link-custom">Consultório</a>
+                {% endif %}
+                
+                {% if request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <a href="/relatorios/" class="nav-link-custom">Relatórios</a>
+                {% endif %}
+
+                {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <div class="dropdown">
+                        <a href="#" class="nav-link-custom dropdown-toggle" data-bs-toggle="dropdown">Gestão</a>
+                        <ul class="dropdown-menu shadow">
+                            <li><a class="dropdown-item" href="/gestao/filas/"><i class="bi bi-list-ol me-2"></i>Filas</a></li>
+                            <li><a class="dropdown-item" href="/gestao/empresas/"><i class="bi bi-building me-2"></i>Empresas</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="/gestao/usuarios/"><i class="bi bi-people-fill me-2"></i>Usuários</a></li>
+                        </ul>
+                    </div>
+                {% endif %}
+            </nav>
+        </div>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <span style="font-size: 14px;">Dr(a). {{ request.user.first_name }}</span>
+            <a href="/alterar-senha/" class="btn btn-sm btn-outline-light">Senha</a>
+            <form action="/logout/" method="post" style="margin: 0;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-danger">Sair</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <div class="col-md-3">
+                <div class="sidebar">
+                    <h6 class="fw-bold mb-3">Status</h6>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusNaoAtendidas" value="NAO_ATENDIDA" checked>
+                        <label class="form-check-label" for="statusNaoAtendidas">Não Atendidas</label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusTodas" value="TODAS">
+                        <label class="form-check-label" for="statusTodas">Todas</label>
+                    </div>
+                    <div class="form-check mb-4">
+                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusAtendidas" value="FINALIZADA">
+                        <label class="form-check-label" for="statusAtendidas">Histórico (Atendidas/Faltas)</label>
+                    </div>
+
+                    <h6 class="fw-bold mb-3">Filas</h6>
+                    <div id="listaFilas">
+                        {% for fila in filas %}
+                        <div class="form-check mb-1">
+                            <input class="form-check-input filtro-fila" type="checkbox" value="{{ fila.id }}" id="mf_{{ fila.id }}">
+                            <label class="form-check-label" for="mf_{{ fila.id }}">{{ fila.nome }}</label>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="box-local">
+                        <h6 class="text-muted mb-1" style="font-size: 0.85rem;">Local de Atendimento:</h6>
+                        <div id="displayLocal" class="fw-bold fs-5 text-primary mb-3">Não Definido</div>
+                        <button class="btn btn-outline-secondary btn-sm w-100 fw-bold" onclick="modalLocal.show()">
+                            <i class="bi bi-geo-alt-fill me-1"></i> Alterar Sala
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <div class="table-container">
+                    <h5 class="mb-3">Lista de Pacientes</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Paciente</th>
+                                    <th>Senha</th>
+                                    <th>Chegada</th>
+                                    <th>Fila</th>
+                                    <th>Prioridade</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelaPacientes"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-end mt-3 gap-2">
+                        <button class="btn btn-primary px-4 py-2" id="btnChamar" disabled>
+                            <i class="bi bi-megaphone-fill me-2"></i>Chamar Paciente
+                        </button>
+                        <button class="btn btn-success px-4 py-2" id="btnFinalizar" disabled>
+                            <i class="bi bi-check-lg me-2"></i>Finalizar Atendimento
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalLocal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white"><h6 class="modal-title">Sua Sala</h6></div>
+                <div class="modal-body">
+                    <input type="text" class="form-control" id="inputLocal" placeholder="Ex: Sala 02">
+                </div>
+                <div class="modal-footer"><button class="btn btn-primary w-100" id="salvarLocal">Salvar</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalFinalizar" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Resultado do Atendimento</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="d-grid gap-3">
+                        <button class="btn btn-success btn-decisao shadow-sm" onclick="confirmarFinalizacao('FINALIZAR')">
+                            <i class="bi bi-person-check-fill fs-3 me-3"></i> Paciente Atendido
+                        </button>
+                        <button class="btn btn-danger btn-decisao shadow-sm" onclick="confirmarFinalizacao('NAO_COMPARECEU')">
+                            <i class="bi bi-person-x-fill fs-3 me-3"></i> Paciente não Compareceu
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let pacientes = [];
+        let selecionadoId = null;
+        let localAtual = localStorage.getItem('local_medico');
+        
+        const modalLocal = new bootstrap.Modal(document.getElementById('modalLocal'));
+        const modalFinalizar = new bootstrap.Modal(document.getElementById('modalFinalizar'));
+
+        function initLocal() {
+            if(!localAtual) modalLocal.show();
+            else document.getElementById('displayLocal').innerText = localAtual;
+        }
+
+        document.getElementById('salvarLocal').addEventListener('click', () => {
+            const v = document.getElementById('inputLocal').value;
+            if(v) { localAtual = v; localStorage.setItem('local_medico', v); document.getElementById('displayLocal').innerText = v; modalLocal.hide(); }
+        });
+
+        function carregar() {
+            fetch('/api/listar-pacientes-medico/').then(r=>r.json()).then(d => {
+                if(d.sucesso) { pacientes = d.pacientes; renderizar(); }
+            });
+        }
+
+        function renderizar() {
+            const tbody = document.getElementById('tabelaPacientes');
+            tbody.innerHTML = '';
+            
+            const statusFilter = document.querySelector('.filtro-status:checked').value;
+            const filasAtivas = Array.from(document.querySelectorAll('.filtro-fila:checked')).map(c=>c.value);
+
+            const lista = pacientes.filter(p => {
+                // 1. Filtro de Fila
+                if (filasAtivas.length > 0 && !filasAtivas.includes(p.fila_id.toString())) return false;
+                
+                // 2. Filtro de Status
+                if (statusFilter === 'NAO_ATENDIDA') {
+                    return p.status === 'AGUARDANDO' || p.status === 'CHAMADA_NOMINAL';
+                }
+                if (statusFilter === 'FINALIZADA') {
+                    // Mostra tanto atendidos quanto faltosos no histórico
+                    return p.status === 'FINALIZADA' || p.status === 'NAO_COMPARECEU';
+                }
+                // Se for TODAS, passa tudo
+                return true;
+            });
+
+            if(lista.length === 0) { 
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-5 text-muted">Nenhum paciente encontrado para este filtro.</td></tr>'; 
+                return; 
+            }
+
+            lista.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.style.cursor = 'pointer';
+                if(selecionadoId === p.id) tr.classList.add('tr-selecionada');
+                
+                // Bloqueia clique se já foi finalizada
+                const isFinal = (p.status === 'FINALIZADA' || p.status === 'NAO_COMPARECEU');
+                if (!isFinal) {
+                    tr.onclick = () => { selecionadoId = (selecionadoId===p.id ? null : p.id); renderizar(); atualizarBotoes(); };
+                } else {
+                    tr.style.opacity = '0.7';
+                    tr.style.cursor = 'default';
+                }
+                
+                let badge = '';
+                if(p.status === 'CHAMADA_NOMINAL') badge = '<span class="badge-chamando">Em Chamada</span>';
+                else if(p.status === 'FINALIZADA') badge = '<span class="badge-finalizada">Atendido</span>';
+                else if(p.status === 'NAO_COMPARECEU') badge = '<span class="badge-nao-compareceu">Não Compareceu</span>';
+                else badge = '<span class="badge-aguardando">Aguardando</span>';
+
+                tr.innerHTML = `
+                    <td><div class="fw-bold fs-5">${p.nome || 'Sem Nome'}</div></td>
+                    <td>${p.codigo}</td>
+                    <td>${p.hora_chegada}</td>
+                    <td>${p.fila_nome}</td>
+                    <td>${p.prioridade}</td>
+                    <td>${badge}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            atualizarBotoes();
+        }
+
+        function atualizarBotoes() {
+            const item = pacientes.find(p => p.id === selecionadoId);
+            // Verifica se está selecionado e se NÃO é um status final
+            const ativo = !!selecionadoId && item && item.status !== 'FINALIZADA' && item.status !== 'NAO_COMPARECEU';
+            
+            document.getElementById('btnChamar').disabled = !ativo;
+            document.getElementById('btnFinalizar').disabled = !ativo;
+        }
+
+        function acao(tipo) {
+            if(!localAtual) { modalLocal.show(); return; }
+            fetch('/api/atualizar-senha/', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ senha_id: selecionadoId, acao: tipo, local_chamada: localAtual })
+            }).then(r=>r.json()).then(d=>{
+                if(d.sucesso) { 
+                    selecionadoId = null; 
+                    carregar(); 
+                    modalFinalizar.hide(); // Fecha modal se estiver aberto
+                }
+                else alert(d.erro);
+            });
+        }
+
+        document.getElementById('btnChamar').onclick = () => acao('CHAMAR_NOMINAL');
+        
+        // Clicar em finalizar abre o modal de decisão
+        document.getElementById('btnFinalizar').onclick = () => {
+            modalFinalizar.show();
+        };
+
+        // Função chamada pelos botões do modal
+        function confirmarFinalizacao(tipo) {
+            acao(tipo);
+        }
+        
+        document.querySelectorAll('.filtro-fila').forEach(c => c.onchange = renderizar);
+        document.querySelectorAll('.filtro-status').forEach(c => c.onchange = () => {
+            selecionadoId = null; 
+            renderizar();
+            atualizarBotoes();
+        });
+
+        initLocal();
+        setInterval(carregar, 3000);
+        carregar();
+    </script>
+</body>
+</html>

@@ -4,8 +4,8 @@ from . import views
 
 urlpatterns = [
 
-    # Rota raiz: joga o usuário automaticamente para a tela de atendimento/login
-    path('', views.chamada_senhas, name='home'),
+    # Rota "Inteligente": Verifica o perfil e redireciona para o lugar certo
+    path('', views.inicio, name='inicio'),
 
     # --- AUTENTICAÇÃO ---
     path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),
@@ -16,12 +16,16 @@ urlpatterns = [
     path('totem/', views.totem, name='totem'),
     path('api/gerar-senha/', views.gerar_senha, name='gerar_senha'),
     
-    # Atendimento (Guichê)
+    # Atendimento (Guichê / Recepção)
     path('chamada/', views.chamada_senhas, name='chamada_senhas'),
     path('api/listar-senhas/', views.listar_senhas, name='listar_senhas'),
     path('api/atualizar-senha/', views.atualizar_senha, name='atualizar_senha'),
+    
+    # Área Médica (Consultório)
+    path('medico/', views.area_medico, name='area_medico'),
+    path('api/listar-pacientes-medico/', views.listar_pacientes_medico, name='api_pacientes_medico'),
 
-    # Painel da TV (Recepção)
+    # Painel da TV
     path('painel/', views.painel, name='painel'),
     path('api/dados-painel/', views.dados_painel, name='dados_painel'),
     

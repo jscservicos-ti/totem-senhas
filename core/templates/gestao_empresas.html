@@ -9,40 +9,58 @@
     <style>
         body { background-color: #f4f6f9; }
         .top-bar { background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
-        .nav-links a { color: #bdc3c7; text-decoration: none; margin-right: 15px; font-weight: 500; transition: color 0.3s; }
-        .nav-links a:hover, .nav-links a.active { color: white; }
+        
+        /* CSS Padronizado do Menu */
+        .nav-link-custom { color: #bdc3c7; text-decoration: none; margin-right: 15px; transition: 0.3s; font-size: 0.95rem; }
+        .nav-link-custom:hover, .nav-link-custom.active { color: white; font-weight: bold; }
+        .dropdown-menu { border: none; border-radius: 8px; margin-top: 10px; }
+        
         .content-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-top: 20px; }
     </style>
 </head>
 <body>
 
     <div class="top-bar" style="background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
-    <div style="display: flex; align-items: center; gap: 30px;">
-        <h5 style="margin: 0; font-weight: bold;">Painel de Senhas</h5>
-        
-        <nav style="display: flex; gap: 20px;">
-            <a href="/chamada/" style="color: white; text-decoration: none; font-size: 15px;">Atendimento</a>
-            <a href="/relatorios/" style="color: white; text-decoration: none; font-size: 15px;">Relatórios</a>
+        <div style="display: flex; align-items: center; gap: 30px;">
+            <h5 style="margin: 0; font-weight: bold;">Gestão de Empresas</h5>
             
-            {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
-                <a href="/gestao/filas/" style="color: white; text-decoration: none; font-size: 15px;">Filas</a>
-                <a href="/gestao/empresas/" style="color: white; text-decoration: none; font-size: 15px;">Empresas</a>
-                <a href="/gestao/usuarios/" style="color: white; text-decoration: none; font-size: 15px;">Usuários</a>
-            {% endif %}
-        </nav>
-    </div>
+            <nav style="display: flex; align-items: center;">
+                
+                {% if request.user.perfil == 'RECEPCIONISTA' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <a href="/chamada/" class="nav-link-custom">Recepção</a>
+                {% endif %}
 
-    <div style="display: flex; align-items: center; gap: 15px;">
-        <span style="font-size: 14px;">Usuário: {{ request.user.username }}</span>
-        
-        <a href="/alterar-senha/" style="color: white; border: 1px solid #bdc3c7; padding: 6px 12px; text-decoration: none; border-radius: 4px; font-size: 13px;">Alterar Senha</a>
-        
-        <form action="/logout/" method="post" style="margin: 0;">
-            {% csrf_token %}
-            <button type="submit" style="background-color: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px;">Sair</button>
-        </form>
+                {% if request.user.perfil == 'CONSULTORIO' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <a href="/medico/" class="nav-link-custom">Consultório</a>
+                {% endif %}
+                
+                {% if request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <a href="/relatorios/" class="nav-link-custom">Relatórios</a>
+                {% endif %}
+
+                {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
+                    <div class="dropdown">
+                        <a href="#" class="nav-link-custom dropdown-toggle" data-bs-toggle="dropdown">Gestão</a>
+                        <ul class="dropdown-menu shadow">
+                            <li><a class="dropdown-item" href="/gestao/filas/"><i class="bi bi-list-ol me-2"></i>Filas</a></li>
+                            <li><a class="dropdown-item" href="/gestao/empresas/"><i class="bi bi-building me-2"></i>Empresas</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="/gestao/usuarios/"><i class="bi bi-people-fill me-2"></i>Usuários</a></li>
+                        </ul>
+                    </div>
+                {% endif %}
+            </nav>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <span style="font-size: 14px;">Usuário: {{ request.user.username }}</span>
+            <a href="/alterar-senha/" class="btn btn-sm btn-outline-light">Senha</a>
+            <form action="/logout/" method="post" style="margin: 0;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-danger">Sair</button>
+            </form>
+        </div>
     </div>
-</div>
 
     <div class="container mt-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
