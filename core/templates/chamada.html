@@ -49,7 +49,7 @@
             <nav style="display: flex; align-items: center;">
                 
                 {% if request.user.perfil == 'RECEPCIONISTA' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/chamada/" class="nav-link-custom">Recepção</a>
+                    <a href="/chamada/" class="nav-link-custom active">Recepção</a>
                 {% endif %}
 
                 {% if request.user.perfil == 'CONSULTORIO' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
@@ -88,25 +88,20 @@
             <div class="col-md-3">
                 <div class="sidebar">
                     <h6 class="fw-bold mb-3">Status</h6>
+                    
                     <div class="form-check mb-2">
-                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusTodos" value="TODOS" checked>
-                        <label class="form-check-label" for="statusTodos">Todas (Geral)</label>
+                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusFila" value="FILA" checked>
+                        <label class="form-check-label fw-bold" for="statusFila">Todas (Fila de Espera)</label>
                     </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusNaoChamadas" value="EMITIDA">
-                        <label class="form-check-label" for="statusNaoChamadas">Aguardando (Não Chamadas)</label>
-                    </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusChamadas" value="CHAMADA">
-                        <label class="form-check-label" for="statusChamadas">Chamadas (Painel)</label>
-                    </div>
+
                     <div class="form-check mb-2">
                         <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusEncaminhadas" value="ENCAMINHADA">
-                        <label class="form-check-label fw-bold text-info" for="statusEncaminhadas">Encaminhadas</label>
+                        <label class="form-check-label text-info" for="statusEncaminhadas">Encaminhadas</label>
                     </div>
+
                     <div class="form-check mb-4">
                         <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusFinalizadas" value="FINALIZADA">
-                        <label class="form-check-label fw-bold text-success" for="statusFinalizadas">Finalizadas</label>
+                        <label class="form-check-label text-success" for="statusFinalizadas">Finalizadas</label>
                     </div>
 
                     <h6 class="fw-bold mb-3">Filas de Chegada</h6>
@@ -230,6 +225,10 @@
         const modalNome = new bootstrap.Modal(document.getElementById('modalNomePaciente'));
         const modalEscolha = new bootstrap.Modal(document.getElementById('modalEscolhaFluxo'));
 
+        function abrirModalLocal() {
+            modalLocal.show();
+        }
+
         function verificarLocal() {
             if (!localAtendimentoAtual) modalLocal.show();
             else document.getElementById('displayLocalChamada').innerText = localAtendimentoAtual;
@@ -269,38 +268,25 @@
             let senhasFiltradas = todasSenhas.filter(s => {
                 if (checkboxesFilas.length > 0 && !checkboxesFilas.includes(s.fila_id.toString())) return false;
                 
-                if (statusSelecionado === 'ENCAMINHADA') {
+                // LÓGICA ATUALIZADA DOS FILTROS
+                if (statusSelecionado === 'FILA') {
+                    // Todas (Chamadas e Não Chamadas que estão esperando)
+                    return s.status === 'EMITIDA' || s.status === 'CHAMADA';
+                } 
+                else if (statusSelecionado === 'ENCAMINHADA') {
+                    // Já foram para o médico
                     return s.status === 'AGUARDANDO' || s.status === 'CHAMADA_NOMINAL';
-                } else if (statusSelecionado === 'FINALIZADA') {
-                    // ATUALIZAÇÃO: Inclui NAO_COMPARECEU no filtro de finalizadas
+                } 
+                else if (statusSelecionado === 'FINALIZADA') {
+                    // Histórico de conclusão
                     return s.status === 'ATENDIDA' || s.status === 'FINALIZADA' || s.status === 'NAO_COMPARECEU';
-                } else if (statusSelecionado === 'TODOS') {
-                    return true;
-                } else {
-                    return s.status === statusSelecionado;
                 }
+                return true;
             });
 
-            // Lógica de colunas
-            const modoComNome = (statusSelecionado === 'ENCAMINHADA' || statusSelecionado === 'FINALIZADA' || statusSelecionado === 'TODOS');
-
-            if (statusSelecionado === 'ENCAMINHADA') titulo.textContent = 'Pacientes Encaminhados';
-            else if (statusSelecionado === 'FINALIZADA') titulo.textContent = 'Histórico de Finalizados';
-            else if (statusSelecionado === 'TODOS') titulo.textContent = 'Visão Geral (Todas)';
-            else titulo.textContent = 'Senhas Aguardando Recepção';
-
-            if (modoComNome) {
-                thead.innerHTML = `
-                    <tr>
-                        <th>Paciente</th>
-                        <th>Senha</th>
-                        <th>Fila</th>
-                        <th>Prioridade</th>
-                        <th>Status</th>
-                        <th class="text-end">Ação</th>
-                    </tr>
-                `;
-            } else {
+            // Configuração das Colunas e Título
+            if (statusSelecionado === 'FILA') {
+                titulo.textContent = 'Fila de Espera (Aguardando Recepção)';
                 thead.innerHTML = `
                     <tr>
                         <th>Senha</th>
@@ -311,10 +297,25 @@
                         <th class="text-end">Ação</th>
                     </tr>
                 `;
+            } else {
+                // Para Encaminhadas e Finalizadas, mostramos o NOME DO PACIENTE
+                if (statusSelecionado === 'ENCAMINHADA') titulo.textContent = 'Pacientes Encaminhados ao Médico';
+                else titulo.textContent = 'Histórico de Atendimentos';
+
+                thead.innerHTML = `
+                    <tr>
+                        <th>Paciente</th>
+                        <th>Senha</th>
+                        <th>Fila</th>
+                        <th>Prioridade</th>
+                        <th>Status</th>
+                        <th class="text-end">Ação</th>
+                    </tr>
+                `;
             }
 
             if (senhasFiltradas.length === 0) {
-                const cols = modoComNome ? 6 : 6;
+                const cols = 6;
                 tbody.innerHTML = `<tr><td colspan="${cols}" class="text-center py-4 text-muted">Nenhuma senha encontrada.</td></tr>`;
                 return;
             }
@@ -322,7 +323,7 @@
             senhasFiltradas.forEach(s => {
                 const tr = document.createElement('tr');
                 
-                // Só permite clicar se for EMITIDA ou CHAMADA
+                // Só permite clicar se estiver na FILA (EMITIDA ou CHAMADA)
                 const permiteAcao = (s.status === 'EMITIDA' || s.status === 'CHAMADA');
                 
                 if (permiteAcao) {
@@ -333,18 +334,18 @@
                     tr.style.cursor = 'default';
                 }
 
-                // ATUALIZAÇÃO: Badge vermelha para Não Compareceu
                 let badge = '';
                 if(s.status === 'CHAMADA') badge = '<span class="badge-chamada">Chamada</span>';
                 else if(s.status === 'AGUARDANDO') badge = '<span class="badge-encaminhada">Encaminhada</span>';
                 else if(s.status === 'CHAMADA_NOMINAL') badge = '<span class="badge-chamada">Em Consultório</span>';
                 else if(s.status === 'ATENDIDA' || s.status === 'FINALIZADA') badge = '<span class="badge-finalizada">Finalizada</span>';
-                else if(s.status === 'NAO_COMPARECEU') badge = '<span class="badge bg-danger">Não Compareceu</span>'; // Nova Badge
+                else if(s.status === 'NAO_COMPARECEU') badge = '<span class="badge bg-danger">Não Compareceu</span>';
                 else badge = '<span class="badge-nao-chamada">Aguardando</span>';
 
-                if (modoComNome) {
+                // Se NÃO for a Fila, mostra a coluna Paciente
+                if (statusSelecionado !== 'FILA') {
                     const nomeExibicao = s.nome_paciente ? s.nome_paciente : '<span class="text-muted fst-italic">--</span>';
-                    const icone = permiteAcao ? '<i class="bi bi-hand-index-thumb"></i>' : (s.status === 'FINALIZADA' || s.status === 'ATENDIDA' ? '<i class="bi bi-check-all"></i>' : (s.status === 'NAO_COMPARECEU' ? '<i class="bi bi-x-circle text-danger"></i>' : ''));
+                    const icone = (s.status === 'FINALIZADA' || s.status === 'ATENDIDA') ? '<i class="bi bi-check-all text-success"></i>' : (s.status === 'NAO_COMPARECEU' ? '<i class="bi bi-x-circle text-danger"></i>' : '');
                     
                     tr.innerHTML = `
                         <td class="fw-bold text-primary">${nomeExibicao}</td>
@@ -355,6 +356,7 @@
                         <td class="text-end">${icone}</td>
                     `;
                 } else {
+                    // Layout da Fila (Sem Paciente, com Hora)
                     const icone = permiteAcao ? '<i class="bi bi-hand-index-thumb"></i>' : '';
                     tr.innerHTML = `
                         <td class="fw-bold fs-5">${s.codigo}</td>
@@ -372,7 +374,6 @@
         }
 
         function atualizarBotoes() {
-            // Verifica se a senha selecionada é válida para ações
             if (!senhaSelecionadaId) {
                 desabilitarBotoes();
                 return;
@@ -380,7 +381,6 @@
 
             const senhaObj = todasSenhas.find(s => s.id === senhaSelecionadaId);
             
-            // Só libera botões se a senha existir E estiver em status acionável (EMITIDA/CHAMADA)
             if (senhaObj && (senhaObj.status === 'EMITIDA' || senhaObj.status === 'CHAMADA')) {
                 document.getElementById('btnChamar').disabled = false;
                 document.getElementById('btnEncaminhar').disabled = false;
@@ -402,8 +402,6 @@
             renderizarTabela();
         }));
 
-        // --- AÇÕES ---
-
         function dispararAcao(acao, dadosExtras = {}) {
             if (acao === 'CHAMAR') {
                 if(!localAtendimentoAtual) { modalLocal.show(); return; }
@@ -418,6 +416,8 @@
                 if(data.sucesso){
                     senhaSelecionadaId = null;
                     carregarSenhas();
+                    modalNome.hide(); 
+                    modalEscolha.hide(); 
                 } else {
                     alert('Erro: ' + data.erro);
                 }
