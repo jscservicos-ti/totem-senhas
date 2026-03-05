@@ -75,6 +75,8 @@ def painel(request):
     filas_list = list(filas.values('id', 'empresa_id', 'nome'))
     return render(request, 'painel.html', {'empresas': empresas, 'filas_json': json.dumps(filas_list)})
 
+# No core/views.py
+
 @csrf_exempt
 def dados_painel(request):
     if request.method == 'POST':
@@ -82,17 +84,63 @@ def dados_painel(request):
             dados = json.loads(request.body)
             empresa_id = dados.get('empresa_id')
             filas_ids = dados.get('filas_ids', [])
-            if not empresa_id: return JsonResponse({'sucesso': True, 'atual': None, 'ultimas': []})
+            
+            if not empresa_id: 
+                return JsonResponse({'sucesso': True, 'atual': None, 'ultimas': []})
+            
+            # Filtro original
             filtros = {'fila__empresa_id': empresa_id, 'status__in': ['CHAMADA', 'CHAMADA_NOMINAL', 'FINALIZADA']}
-            if filas_ids and len(filas_ids) > 0: filtros['fila_id__in'] = filas_ids
-            senhas = Senha.objects.filter(**filtros).exclude(data_chamada__isnull=True).order_by('-data_chamada')[:6]
-            lista = []
-            for s in senhas:
-                texto = s.nome_paciente if s.status == 'CHAMADA_NOMINAL' else s.codigo_impresso
-                if s.status == 'CHAMADA_NOMINAL' and not s.nome_paciente: texto = s.codigo_impresso
-                lista.append({'id': s.id, 'codigo': texto, 'tipo_chamada': 'NOME' if s.status == 'CHAMADA_NOMINAL' else 'SENHA', 'fila_nome': s.fila.nome, 'guiche': getattr(s, 'local_chamada', 'SALA 1') or 'SALA 1', 'hora_chamada': s.data_chamada.timestamp() if s.data_chamada else 0})
-            return JsonResponse({'sucesso': True, 'atual': lista[0] if lista else None, 'ultimas': lista[1:] if len(lista) > 1 else []})
-        except Exception as e: return JsonResponse({'sucesso': False, 'erro': str(e)})
+            if filas_ids and len(filas_ids) > 0: 
+                filtros['fila_id__in'] = filas_ids
+            
+            # Buscamos as últimas 6 senhas ordenadas pela hora da chamada
+            senhas_qs = Senha.objects.filter(**filtros).exclude(data_chamada__isnull=True).order_by('-data_chamada')[:6]
+            
+            # --- LÓGICA DE CORREÇÃO ---
+            atual = None
+            lista_para_historico = []
+
+            # Verifica se existe alguma senha
+            if senhas_qs.exists():
+                primeira_senha = senhas_qs[0]
+
+                # SÓ define como 'atual' (Grande) se estiver sendo chamada AGORA.
+                # Se já foi FINALIZADA, ela não deve aparecer em destaque, apenas no histórico.
+                if primeira_senha.status in ['CHAMADA', 'CHAMADA_NOMINAL']:
+                    atual = {
+                        'id': primeira_senha.id,
+                        'codigo': primeira_senha.nome_paciente if primeira_senha.status == 'CHAMADA_NOMINAL' and primeira_senha.nome_paciente else primeira_senha.codigo_impresso,
+                        'tipo_chamada': 'NOME' if primeira_senha.status == 'CHAMADA_NOMINAL' else 'SENHA',
+                        'fila_nome': primeira_senha.fila.nome,
+                        'guiche': getattr(primeira_senha, 'local_chamada', 'SALA 1') or 'SALA 1',
+                        'hora_chamada': primeira_senha.data_chamada.timestamp() if primeira_senha.data_chamada else 0
+                    }
+                    # O histórico são as próximas (exclui a primeira)
+                    lista_para_historico = senhas_qs[1:]
+                else:
+                    # Se a primeira já está FINALIZADA, então não tem ninguém sendo chamado agora.
+                    # A tela "Atual" fica vazia, e todas vão para o histórico.
+                    atual = None
+                    lista_para_historico = senhas_qs
+
+            # Monta a lista do histórico (lado direito da TV)
+            ultimas = []
+            for s in lista_para_historico:
+                texto = s.nome_paciente if s.status == 'CHAMADA_NOMINAL' and s.nome_paciente else s.codigo_impresso
+                ultimas.append({
+                    'id': s.id,
+                    'codigo': texto,
+                    'tipo_chamada': 'NOME' if s.status == 'CHAMADA_NOMINAL' else 'SENHA',
+                    'fila_nome': s.fila.nome,
+                    'guiche': getattr(s, 'local_chamada', 'SALA 1') or 'SALA 1',
+                    'hora_chamada': s.data_chamada.timestamp() if s.data_chamada else 0
+                })
+
+            return JsonResponse({'sucesso': True, 'atual': atual, 'ultimas': ultimas})
+            
+        except Exception as e: 
+            return JsonResponse({'sucesso': False, 'erro': str(e)})
+            
     return JsonResponse({'sucesso': False})
 
 
