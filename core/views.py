@@ -13,7 +13,7 @@ from datetime import datetime, time, timedelta
 
 from .models import Empresa, Fila, Senha, Usuario
 
-# --- 1. REGRAS DE PERMISSÃO (DEFINIÇÃO DOS PERFIS) ---
+# --- 1. REGRAS DE PERMISSÃO ---
 
 def checar_senha_obrigatoria(view_func):
     @wraps(view_func)
@@ -23,22 +23,18 @@ def checar_senha_obrigatoria(view_func):
         return view_func(request, *args, **kwargs)
     return _wrapped_view
 
-# QUEM ACESSA A RECEPÇÃO? (Recepcionista, Admin, Full)
 def pode_acessar_recepcao(user):
     if not user.is_authenticated: return False
     return user.perfil in ['RECEPCIONISTA', 'ADMINISTRATIVO', 'FULL'] or user.is_superuser
 
-# QUEM ACESSA O CONSULTÓRIO? (Médico, Admin, Full)
 def pode_acessar_consultorio(user):
     if not user.is_authenticated: return False
     return user.perfil in ['CONSULTORIO', 'ADMINISTRATIVO', 'FULL'] or user.is_superuser
 
-# QUEM ACESSA RELATÓRIOS? (Admin, Full)
 def pode_ver_relatorios(user):
     if not user.is_authenticated: return False
     return user.perfil in ['ADMINISTRATIVO', 'FULL'] or user.is_superuser
 
-# QUEM ACESSA GESTÃO? (Apenas Full/Gestor TI)
 def is_gestor(user):
     if not user.is_authenticated: return False
     return user.perfil == 'FULL' or user.is_superuser
@@ -58,11 +54,17 @@ def gerar_senha(request):
         try:
             dados = json.loads(request.body)
             fila = Fila.objects.get(id=dados.get('fila_id'))
-            hoje = timezone.now().date()
+            
+            # --- CORREÇÃO DE FUSO HORÁRIO ---
+            # Garante que a data considerada para a sequência é a data LOCAL (Brasil) e não UTC
+            hoje = timezone.localtime(timezone.now()).date()
+            
             ultima_senha = Senha.objects.filter(fila=fila, data_emissao__date=hoje).order_by('-numero_sequencial').first()
             proximo_numero = (ultima_senha.numero_sequencial + 1) if ultima_senha else fila.numero_inicial
             codigo_impresso = f"{fila.prefixo}{proximo_numero:04d}"
+            
             nova_senha = Senha.objects.create(fila=fila, numero_sequencial=proximo_numero, codigo_impresso=codigo_impresso, prioridade=dados.get('prioridade'), status='EMITIDA')
+            
             return JsonResponse({'sucesso': True, 'senha': codigo_impresso, 'fila': fila.nome, 'empresa': fila.empresa.nome, 'prioridade_texto': nova_senha.get_prioridade_display(), 'data_hora': timezone.localtime(nova_senha.data_emissao).strftime('%d/%m/%Y %H:%M')})
         except Exception as e: return JsonResponse({'sucesso': False, 'erro': str(e)})
     return JsonResponse({'sucesso': False})
@@ -94,7 +96,7 @@ def dados_painel(request):
     return JsonResponse({'sucesso': False})
 
 
-# --- 3. ÁREA DA RECEPÇÃO (Perfil: RECEPCIONISTA, ADMIN, FULL) ---
+# --- 3. ÁREA DA RECEPÇÃO ---
 
 @login_required(login_url='/login/')
 @user_passes_test(pode_acessar_recepcao, login_url='/login/?error=acesso_negado')
@@ -105,15 +107,26 @@ def chamada_senhas(request):
     return render(request, 'chamada.html', {'filas': filas, 'empresa_nome': request.user.empresa.nome})
 
 @login_required(login_url='/login/')
-def listar_senhas(request): # API usada pela recepção
+def listar_senhas(request): 
     if not getattr(request.user, 'empresa', None): return JsonResponse({'sucesso': False})
-    hoje = timezone.now().date()
-    senhas = Senha.objects.filter(fila__empresa=request.user.empresa, status__in=['EMITIDA', 'CHAMADA', 'AGUARDANDO', 'CHAMADA_NOMINAL', 'ATENDIDA', 'FINALIZADA', 'NAO_COMPARECEU'], data_emissao__date=hoje).annotate(ordem=Case(When(prioridade='P80', then=Value(1)), When(prioridade='P', then=Value(2)), When(prioridade='N', then=Value(3)), output_field=IntegerField())).order_by('ordem', 'data_emissao')
+    
+    # --- CORREÇÃO DE FUSO HORÁRIO ---
+    # Pega a data local (Brasil) para filtrar apenas o dia de hoje corretamente
+    hoje = timezone.localtime(timezone.now()).date()
+    
+    senhas = Senha.objects.filter(
+        fila__empresa=request.user.empresa, 
+        status__in=['EMITIDA', 'CHAMADA', 'AGUARDANDO', 'CHAMADA_NOMINAL', 'ATENDIDA', 'FINALIZADA', 'NAO_COMPARECEU'], 
+        data_emissao__date=hoje
+    ).annotate(
+        ordem=Case(When(prioridade='P80', then=Value(1)), When(prioridade='P', then=Value(2)), When(prioridade='N', then=Value(3)), output_field=IntegerField())
+    ).order_by('ordem', 'data_emissao')
+
     lista = [{'id': s.id, 'codigo': s.codigo_impresso, 'nome_paciente': s.nome_paciente, 'fila_id': s.fila.id, 'fila_nome': s.fila.nome, 'prioridade': s.get_prioridade_display(), 'status': s.status, 'hora': timezone.localtime(s.data_emissao).strftime('%H:%M:%S')} for s in senhas]
     return JsonResponse({'sucesso': True, 'senhas': lista})
 
 
-# --- 4. ÁREA DO CONSULTÓRIO (Perfil: CONSULTORIO, ADMIN, FULL) ---
+# --- 4. ÁREA DO CONSULTÓRIO ---
 
 @login_required(login_url='/login/')
 @user_passes_test(pode_acessar_consultorio, login_url='/chamada/')
@@ -124,15 +137,23 @@ def area_medico(request):
     return render(request, 'area_medico.html', {'filas': filas})
 
 @login_required(login_url='/login/')
-def listar_pacientes_medico(request): # API usada pelo médico
+def listar_pacientes_medico(request): 
     if not getattr(request.user, 'empresa', None): return JsonResponse({'sucesso': False})
-    hoje = timezone.now().date()
-    senhas = Senha.objects.filter(fila__empresa=request.user.empresa, status__in=['AGUARDANDO', 'CHAMADA_NOMINAL', 'FINALIZADA', 'NAO_COMPARECEU'], data_emissao__date=hoje).order_by('data_encaminhamento')
+    
+    # --- CORREÇÃO DE FUSO HORÁRIO ---
+    hoje = timezone.localtime(timezone.now()).date()
+    
+    senhas = Senha.objects.filter(
+        fila__empresa=request.user.empresa, 
+        status__in=['AGUARDANDO', 'CHAMADA_NOMINAL', 'FINALIZADA', 'NAO_COMPARECEU'], 
+        data_emissao__date=hoje
+    ).order_by('data_encaminhamento')
+
     lista = [{'id': s.id, 'codigo': s.codigo_impresso, 'nome': s.nome_paciente, 'fila_id': s.fila.id, 'fila_nome': s.fila.nome, 'prioridade': s.get_prioridade_display(), 'status': s.status, 'hora_chegada': timezone.localtime(s.data_encaminhamento).strftime('%H:%M') if s.data_encaminhamento else '--:--'} for s in senhas]
     return JsonResponse({'sucesso': True, 'pacientes': lista})
 
 
-# --- 5. AÇÕES DE ATENDIMENTO (Compartilhado) ---
+# --- 5. AÇÕES DE ATENDIMENTO ---
 
 @csrf_exempt
 @login_required(login_url='/login/')
@@ -144,15 +165,12 @@ def atualizar_senha(request):
             acao = dados.get('acao')
             agora = timezone.now()
 
-            # Lógica Recepção
             if acao == 'CHAMAR': 
                 senha.status, senha.data_chamada, senha.local_chamada = 'CHAMADA', agora, dados.get('local_chamada', 'RECEPÇÃO')
             elif acao == 'ENCAMINHAR':
                 senha.status, senha.nome_paciente, senha.usuario_recepcao, senha.data_encaminhamento = 'AGUARDANDO', dados.get('nome_paciente'), request.user, agora
-            elif acao == 'ATENDER': # Finaliza na recepção
+            elif acao == 'ATENDER': 
                 senha.status, senha.nome_paciente, senha.usuario_atendimento, senha.data_conclusao = 'ATENDIDA', dados.get('nome_paciente'), request.user, agora
-            
-            # Lógica Consultório
             elif acao == 'CHAMAR_NOMINAL': 
                 senha.status, senha.data_chamada, senha.local_chamada = 'CHAMADA_NOMINAL', agora, dados.get('local_chamada', 'CONSULTÓRIO')
             elif acao == 'FINALIZAR': 
@@ -170,7 +188,7 @@ def atualizar_senha(request):
     return JsonResponse({'sucesso': False})
 
 
-# --- 6. RELATÓRIOS (Perfil: ADMIN, FULL) ---
+# --- 6. RELATÓRIOS ---
 
 @login_required(login_url='/login/')
 @checar_senha_obrigatoria
@@ -362,13 +380,8 @@ def alterar_senha(request):
             return redirect('chamada_senhas')
     return render(request, 'alterar_senha.html', {'erro': erro})
 
-# Adicione isso no seu core/views.py
-
 @login_required(login_url='/login/')
 def inicio(request):
-    # Se for Médico/Consultório, manda direto para a área médica
     if request.user.perfil == 'CONSULTORIO':
         return redirect('area_medico')
-    
-    # Se for Recepcionista, Admin ou Gestor, manda para a recepção
     return redirect('chamada_senhas')
