@@ -1,15 +1,22 @@
-# Ignorar arquivos do ambiente virtual
+# Ambiente virtual Python
 venv/
-env/
+.venv/
+
+# Variáveis de ambiente (senhas e chaves)
 .env
 
-# Ignorar o banco de dados local (NUNCA subir o banco pro GitHub)
+# Banco de dados local
 db.sqlite3
+db.sqlite3-journal
 
-# Ignorar arquivos temporários do Python e do Sistema
+# Arquivos enviados pelos usuários (vídeos do painel) e estáticos coletados
+media/
+staticfiles/
+
+# Cache do Python e arquivos do sistema/editor
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
+*.py[cod]
+*$py.class
+.vscode/
 .DS_Store
+Thumbs.db

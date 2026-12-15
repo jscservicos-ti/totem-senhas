@@ -1,0 +1,87 @@
+<header class="top-bar">
+    <div class="top-bar-left">
+        <div class="top-bar-brand">
+            <span class="brand-icon-badge">
+                <i class="bi bi-ticket-perforated-fill"></i>
+            </span>
+            <h5 class="top-bar-title">{{ titulo_barra|default:"Sistema de Senhas" }}</h5>
+        </div>
+
+        <nav class="top-bar-nav">
+            {% if request.user.perfil == 'RECEPCIONISTA' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                <a href="/chamada/" class="nav-link-custom {% if menu_ativo == 'recepcao' %}active{% endif %}">
+                    <i class="bi bi-headset"></i>Recepção
+                </a>
+            {% endif %}
+
+            {% if request.user.perfil == 'CONSULTORIO' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                <a href="/medico/" class="nav-link-custom {% if menu_ativo == 'consultorio' %}active{% endif %}">
+                    <i class="bi bi-heart-pulse"></i>Consultório
+                </a>
+            {% endif %}
+
+            {% if request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
+                <a href="/relatorios/" class="nav-link-custom {% if menu_ativo == 'relatorios' %}active{% endif %}">
+                    <i class="bi bi-bar-chart-line"></i>Relatórios
+                </a>
+            {% endif %}
+
+            {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
+                <div class="dropdown">
+                    <a href="#" class="nav-link-custom dropdown-toggle {% if menu_ativo == 'gestao' %}active{% endif %}" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-sliders"></i>Gestão
+                    </a>
+                    <ul class="dropdown-menu shadow">
+                        <li>
+                            <a class="dropdown-item {% if submenu_ativo == 'filas' %}active{% endif %}" href="/gestao/filas/">
+                                <i class="bi bi-list-ol me-2"></i>Filas
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item {% if submenu_ativo == 'empresas' %}active{% endif %}" href="/gestao/empresas/">
+                                <i class="bi bi-building me-2"></i>Empresas
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li>
+                            <a class="dropdown-item {% if submenu_ativo == 'usuarios' %}active{% endif %}" href="/gestao/usuarios/">
+                                <i class="bi bi-people-fill me-2"></i>Usuários
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li>
+                            <a class="dropdown-item {% if submenu_ativo == 'painel' %}active{% endif %}" href="/gestao/painel/">
+                                <i class="bi bi-tv-fill me-2"></i>Painel / TV (Tela Dividida)
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item {% if submenu_ativo == 'backup' %}active{% endif %}" href="/gestao/backup/">
+                                <i class="bi bi-database-fill-gear me-2"></i>Backup / Base de Dados
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            {% endif %}
+        </nav>
+    </div>
+
+    <div class="top-bar-right">
+        <span class="user-pill">
+            <i class="bi bi-person-circle"></i>
+            {% if modo_medico %}
+                Dr(a). {{ request.user.first_name|default:request.user.username }}
+            {% else %}
+                {{ request.user.first_name|default:request.user.username }}
+            {% endif %}
+        </span>
+        <a href="/alterar-senha/" class="btn btn-sm btn-outline-light">
+            <i class="bi bi-key me-1"></i>Senha
+        </a>
+        <form action="/logout/" method="post" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-danger">
+                <i class="bi bi-box-arrow-right me-1"></i>Sair
+            </button>
+        </form>
+    </div>
+</header>

@@ -1,0 +1,356 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backup e Restauração da Base de Dados</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{% static 'css/sistema.css' %}">
+    <style>
+        .preview-box {
+            background-color: var(--bg-surface-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            font-size: 0.88rem;
+            display: none;
+        }
+        .backup-icon-box {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            margin-bottom: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    {% include '_navbar.html' with titulo_barra='Backup e Base de Dados' menu_ativo='gestao' submenu_ativo='backup' %}
+
+    <main class="container py-4 mb-5">
+        <div class="page-header">
+            <div>
+                <h4 class="page-title"><i class="bi bi-shield-lock-fill text-primary me-2"></i>Administração da Base de Dados</h4>
+                <span class="page-subtitle">Área exclusiva do perfil <strong>Gestor TI</strong> para exportação e restauração segura com transação atômica.</span>
+            </div>
+        </div>
+
+        <!-- ALERTA DE FEEDBACK -->
+        <div id="areaFeedback" class="mb-3"></div>
+
+        <!-- RESUMO ATUAL DO BANCO -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="stat-card" style="border-left-color: #2563eb;">
+                    <div class="stat-valor" id="statEmpresas">{{ estatisticas.empresas }}</div>
+                    <div class="stat-label"><i class="bi bi-building me-1 text-primary"></i>Empresas</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card" style="border-left-color: #16a34a;">
+                    <div class="stat-valor" id="statFilas">{{ estatisticas.filas }}</div>
+                    <div class="stat-label"><i class="bi bi-list-ol me-1 text-success"></i>Filas</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card" style="border-left-color: #7c3aed;">
+                    <div class="stat-valor" id="statUsuarios">{{ estatisticas.usuarios }}</div>
+                    <div class="stat-label"><i class="bi bi-people-fill me-1" style="color: #7c3aed;"></i>Usuários</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card" style="border-left-color: #ea580c;">
+                    <div class="stat-valor" id="statSenhas">{{ estatisticas.senhas }}</div>
+                    <div class="stat-label"><i class="bi bi-ticket-perforated-fill me-1" style="color: #ea580c;"></i>Senhas Registradas</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- CARD 1: EXPORTAR BACKUP -->
+            <div class="col-md-6">
+                <section class="content-card d-flex flex-column justify-content-between h-100">
+                    <div>
+                        <div class="backup-icon-box bg-primary-subtle text-primary">
+                            <i class="bi bi-cloud-arrow-down-fill"></i>
+                        </div>
+                        <h5 class="fw-bold text-dark mb-2">Exportar Backup Completo</h5>
+                        <p class="text-muted small">
+                            Gera e baixa um arquivo único no formato <code>.json</code> contendo toda a base de dados atual do sistema
+                            (empresas, filas, usuários, senhas e configurações), preservando todos os relacionamentos e datas originais.
+                        </p>
+                        <div class="alert alert-info small mb-4">
+                            <i class="bi bi-info-circle-fill me-1"></i>
+                            O nome do arquivo incluirá automaticamente a data e o horário da geração (ex.: <code>backup_senhas_2026-12-15_17-30-00.json</code>).
+                        </div>
+                    </div>
+                    <div>
+                        <a href="/api/backup/exportar/" class="btn btn-primary btn-lg w-100 fw-bold" id="btnExportarBackup">
+                            <i class="bi bi-download me-2"></i>Baixar Backup Agora (.json)
+                        </a>
+                    </div>
+                </section>
+            </div>
+
+            <!-- CARD 2: IMPORTAR / RESTAURAR BACKUP -->
+            <div class="col-md-6">
+                <section class="content-card d-flex flex-column justify-content-between h-100">
+                    <div>
+                        <div class="backup-icon-box bg-danger-subtle text-danger">
+                            <i class="bi bi-cloud-arrow-up-fill"></i>
+                        </div>
+                        <h5 class="fw-bold text-dark mb-2">Restaurar Base de Dados</h5>
+                        <p class="text-muted small">
+                            Envie um arquivo <code>.json</code> gerado anteriormente por este sistema para restaurar os dados.
+                            A operação é executada em transação atômica: se ocorrer qualquer erro, a base atual permanece intacta.
+                        </p>
+
+                        <form id="formBackupImport" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <label for="inputArquivoBackup" class="form-label fw-bold">Arquivo de Backup (.json)</label>
+                                <input class="form-control" type="file" id="inputArquivoBackup" name="arquivo_backup" accept=".json,application/json">
+                                <div class="form-text">Apenas arquivos <code>.json</code> exportados por este sistema (máx. 50 MB).</div>
+                            </div>
+                        </form>
+
+                        <div id="boxPreviewBackup" class="preview-box mb-3"></div>
+                    </div>
+
+                    <div>
+                        <button type="button" class="btn btn-danger btn-lg w-100 fw-bold" id="btnAbrirConfirmacaoImport" disabled>
+                            <i class="bi bi-arrow-counterclockwise me-2"></i>Restaurar Base de Dados
+                        </button>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL DE CONFIRMAÇÃO DUPLA -->
+    <div class="modal fade" id="modalConfirmarRestauracao" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border border-danger">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>Confirmar Restauração da Base
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" id="btnFecharModalConfirm"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger small mb-3">
+                        <strong>ATENÇÃO:</strong> Esta ação irá <strong>substituir todos os registros atuais</strong> (empresas, filas, usuários, senhas e configurações) pelos dados contidos no arquivo selecionado.
+                        Recomenda-se baixar um backup atual antes de continuar.
+                    </div>
+
+                    <div id="resumoModalConfirmacao" class="bg-light border rounded-3 p-3 mb-3 small"></div>
+
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="chkCienteRestauracao">
+                        <label class="form-check-label fw-bold small" for="chkCienteRestauracao">
+                            Estou ciente do impacto e confirmo que desejo sobrescrever a base de dados atual.
+                        </label>
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="inputPalavraConfirmacao" class="form-label small fw-bold">
+                            Para confirmar, digite <span class="text-danger">RESTAURAR</span> abaixo:
+                        </label>
+                        <input type="text" class="form-control" id="inputPalavraConfirmacao" placeholder="Digite RESTAURAR" autocomplete="off">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="btnCancelarRestauracao">Cancelar</button>
+                    <button type="button" class="btn btn-danger fw-bold px-4" id="btnConfirmarRestauracaoFinal" disabled>
+                        <span id="textoBtnConfirmar"><i class="bi bi-check2-circle me-1"></i>Confirmar Restauração</span>
+                        <span id="spinnerBtnConfirmar" class="d-none">
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>Restaurando...
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const inputArquivo = document.getElementById('inputArquivoBackup');
+        const boxPreview = document.getElementById('boxPreviewBackup');
+        const btnAbrirConfirmacao = document.getElementById('btnAbrirConfirmacaoImport');
+        const areaFeedback = document.getElementById('areaFeedback');
+
+        const modalConfirmar = new bootstrap.Modal(document.getElementById('modalConfirmarRestauracao'));
+        const resumoModal = document.getElementById('resumoModalConfirmacao');
+        const chkCiente = document.getElementById('chkCienteRestauracao');
+        const inputPalavra = document.getElementById('inputPalavraConfirmacao');
+        const btnConfirmarFinal = document.getElementById('btnConfirmarRestauracaoFinal');
+        const btnCancelar = document.getElementById('btnCancelarRestauracao');
+        const btnFecharModal = document.getElementById('btnFecharModalConfirm');
+        const textoBtnConfirmar = document.getElementById('textoBtnConfirmar');
+        const spinnerBtnConfirmar = document.getElementById('spinnerBtnConfirmar');
+
+        let arquivoSelecionado = null;
+        let metadadosArquivo = null;
+
+        function exibirFeedback(tipo, titulo, mensagem) {
+            const icone = tipo === 'success' ? 'bi-check-circle-fill' : (tipo === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-x-octagon-fill');
+            areaFeedback.innerHTML = `
+                <div class="alert alert-${tipo} alert-dismissible fade show shadow-sm" role="alert">
+                    <i class="bi ${icone} me-2"></i><strong>${titulo}</strong> ${mensagem}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function formatarResumoHtml(meta) {
+            const r = meta.resumo || {};
+            const geradoEm = meta.gerado_em_formatado || meta.gerado_em || '--';
+            const geradoPor = meta.gerado_por || '--';
+            const total = meta.total_registros || (meta.registros ? meta.registros.length : 0);
+
+            return `
+                <div><strong>Arquivo:</strong> ${arquivoSelecionado.name}</div>
+                <div><strong>Gerado em:</strong> ${geradoEm} (por <code>${geradoPor}</code>)</div>
+                <div class="mt-2"><strong>Registros encontrados (${total} no total):</strong></div>
+                <ul class="mb-0 mt-1">
+                    <li>Empresas: <strong>${r['core.empresa'] ?? 0}</strong></li>
+                    <li>Filas: <strong>${r['core.fila'] ?? 0}</strong></li>
+                    <li>Usuários: <strong>${r['core.usuario'] ?? 0}</strong></li>
+                    <li>Senhas: <strong>${r['core.senha'] ?? 0}</strong></li>
+                </ul>
+            `;
+        }
+
+        function validarEstadoBotaoFinal() {
+            const okCheck = chkCiente.checked;
+            const okTexto = inputPalavra.value.trim().toUpperCase() === 'RESTAURAR';
+            btnConfirmarFinal.disabled = !(okCheck && okTexto);
+        }
+
+        chkCiente.addEventListener('change', validarEstadoBotaoFinal);
+        inputPalavra.addEventListener('input', validarEstadoBotaoFinal);
+
+        inputArquivo.addEventListener('change', () => {
+            arquivoSelecionado = null;
+            metadadosArquivo = null;
+            btnAbrirConfirmacao.disabled = true;
+            boxPreview.style.display = 'none';
+            boxPreview.innerHTML = '';
+
+            const file = inputArquivo.files[0];
+            if (!file) return;
+
+            if (!file.name.toLowerCase().endsWith('.json')) {
+                boxPreview.style.display = 'block';
+                boxPreview.innerHTML = '<span class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i>Extensão inválida. Selecione um arquivo .json gerado pelo sistema.</span>';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || parsed.sistema !== 'totem-senhas' || !Array.isArray(parsed.registros) || parsed.registros.length === 0) {
+                        boxPreview.style.display = 'block';
+                        boxPreview.innerHTML = '<span class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i>Arquivo incompatível. Este JSON não corresponde a um backup válido do sistema.</span>';
+                        return;
+                    }
+
+                    arquivoSelecionado = file;
+                    metadadosArquivo = parsed;
+                    boxPreview.style.display = 'block';
+                    boxPreview.innerHTML = `<div class="text-success fw-bold mb-2"><i class="bi bi-check-circle-fill me-1"></i>Arquivo validado para importação</div>` + formatarResumoHtml(parsed);
+                    btnAbrirConfirmacao.disabled = false;
+                } catch (err) {
+                    boxPreview.style.display = 'block';
+                    boxPreview.innerHTML = '<span class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i>Não foi possível ler o arquivo JSON. Verifique se o arquivo não está corrompido.</span>';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        });
+
+        btnAbrirConfirmacao.addEventListener('click', () => {
+            if (!arquivoSelecionado || !metadadosArquivo) return;
+            resumoModal.innerHTML = formatarResumoHtml(metadadosArquivo);
+            chkCiente.checked = false;
+            inputPalavra.value = '';
+            btnConfirmarFinal.disabled = true;
+            modalConfirmar.show();
+        });
+
+        btnConfirmarFinal.addEventListener('click', () => {
+            if (!arquivoSelecionado) return;
+
+            const csrfToken = document.querySelector('#formBackupImport input[name="csrfmiddlewaretoken"]').value;
+            const formData = new FormData();
+            formData.append('arquivo_backup', arquivoSelecionado);
+
+            btnConfirmarFinal.disabled = true;
+            btnCancelar.disabled = true;
+            btnFecharModal.disabled = true;
+            textoBtnConfirmar.classList.add('d-none');
+            spinnerBtnConfirmar.classList.remove('d-none');
+
+            fetch('/api/backup/importar/', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken },
+                body: formData
+            })
+            .then(async res => {
+                let data;
+                try {
+                    data = await res.json();
+                } catch {
+                    data = { sucesso: false, erro: `Erro inesperado do servidor (HTTP ${res.status}).` };
+                }
+                return { ok: res.ok, data };
+            })
+            .then(({ ok, data }) => {
+                modalConfirmar.hide();
+                if (ok && data.sucesso) {
+                    if (data.estatisticas) {
+                        document.getElementById('statEmpresas').textContent = data.estatisticas.empresas;
+                        document.getElementById('statFilas').textContent = data.estatisticas.filas;
+                        document.getElementById('statUsuarios').textContent = data.estatisticas.usuarios;
+                        document.getElementById('statSenhas').textContent = data.estatisticas.senhas;
+                    }
+                    inputArquivo.value = '';
+                    arquivoSelecionado = null;
+                    metadadosArquivo = null;
+                    btnAbrirConfirmacao.disabled = true;
+                    boxPreview.style.display = 'none';
+
+                    let msgExtra = `Foram restaurados <strong>${data.total_registros}</strong> registros com integridade preservada.`;
+                    if (data.precisa_relogin) {
+                        msgExtra += ' <br>Como o usuário da sessão atual mudou no backup restaurado, faça login novamente.';
+                    }
+                    exibirFeedback('success', 'Restauração concluída!', msgExtra);
+                } else {
+                    exibirFeedback('danger', 'Falha na importação:', data.erro || 'Não foi possível restaurar o backup.');
+                }
+            })
+            .catch(() => {
+                modalConfirmar.hide();
+                exibirFeedback('danger', 'Erro de comunicação:', 'Não foi possível conectar ao servidor para restaurar o backup.');
+            })
+            .finally(() => {
+                btnCancelar.disabled = false;
+                btnFecharModal.disabled = false;
+                textoBtnConfirmar.classList.remove('d-none');
+                spinnerBtnConfirmar.classList.add('d-none');
+                validarEstadoBotaoFinal();
+            });
+        });
+    </script>
+</body>
+</html>

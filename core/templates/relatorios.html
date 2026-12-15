@@ -1,110 +1,106 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Relatórios - Painel de Senhas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    
+    <link rel="stylesheet" href="{% static 'css/sistema.css' %}">
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
     <style>
-        body { background-color: #f4f6f9; }
-        .top-bar { background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
-        
-        /* CSS Padronizado do Menu */
-        .nav-link-custom { color: #bdc3c7; text-decoration: none; margin-right: 15px; transition: 0.3s; font-size: 0.95rem; }
-        .nav-link-custom:hover, .nav-link-custom.active { color: white; font-weight: bold; }
-        .dropdown-menu { border: none; border-radius: 8px; margin-top: 10px; }
-        
-        .card-filtro { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        .card-relatorio { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        
         /* Estilos do PDF (Cabeçalho) */
-        .header-relatorio { border-bottom: 2px solid #2c3e50; padding-bottom: 15px; margin-bottom: 25px; display: none; }
-        .header-relatorio h3 { margin: 0; color: #2c3e50; font-weight: bold; }
-        .header-relatorio p { margin: 2px 0; color: #555; font-size: 0.95rem; }
+        .header-relatorio {
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+            display: none;
+        }
+        .header-relatorio h3 {
+            margin: 0 0 6px 0;
+            color: #0f172a;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        .header-relatorio p {
+            margin: 3px 0;
+            color: #475569;
+            font-size: 0.92rem;
+        }
+        .relatorio-empty {
+            padding: 56px 20px;
+            color: var(--text-muted);
+        }
+        .relatorio-empty-icon {
+            width: 68px;
+            height: 68px;
+            border-radius: 18px;
+            background: var(--brand-soft);
+            color: var(--brand-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin-bottom: 14px;
+        }
+        .tabela-relatorio thead th {
+            background-color: #0f172a !important;
+            color: #ffffff !important;
+            border-color: #1e293b !important;
+        }
     </style>
 </head>
 <body>
 
-    <div class="top-bar" style="background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
-        <div style="display: flex; align-items: center; gap: 30px;">
-            <h5 style="margin: 0; font-weight: bold;">Relatórios</h5>
-            
-            <nav style="display: flex; align-items: center;">
-                
-                {% if request.user.perfil == 'RECEPCIONISTA' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/chamada/" class="nav-link-custom">Recepção</a>
-                {% endif %}
+    {% include '_navbar.html' with titulo_barra='Relatórios' menu_ativo='relatorios' %}
 
-                {% if request.user.perfil == 'CONSULTORIO' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/medico/" class="nav-link-custom">Consultório</a>
-                {% endif %}
-                
-                {% if request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/relatorios/" class="nav-link-custom">Relatórios</a>
-                {% endif %}
-
-                {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <div class="dropdown">
-                        <a href="#" class="nav-link-custom dropdown-toggle" data-bs-toggle="dropdown">Gestão</a>
-                        <ul class="dropdown-menu shadow">
-                            <li><a class="dropdown-item" href="/gestao/filas/"><i class="bi bi-list-ol me-2"></i>Filas</a></li>
-                            <li><a class="dropdown-item" href="/gestao/empresas/"><i class="bi bi-building me-2"></i>Empresas</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="/gestao/usuarios/"><i class="bi bi-people-fill me-2"></i>Usuários</a></li>
-                        </ul>
-                    </div>
-                {% endif %}
-            </nav>
-        </div>
-
-        <div style="display: flex; align-items: center; gap: 15px;">
-            <span style="font-size: 14px;">Usuário: {{ request.user.username }}</span>
-            <a href="/alterar-senha/" class="btn btn-sm btn-outline-light">Senha</a>
-            <form action="/logout/" method="post" style="margin: 0;">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-danger">Sair</button>
-            </form>
-        </div>
-    </div>
-
-    <div class="container mt-4">
-        <div class="card-filtro">
-            <h5 class="mb-3"><i class="bi bi-funnel-fill me-2"></i>Filtros do Relatório</h5>
-            <form id="formRelatorio" class="row align-items-end">
-                <div class="col-md-3">
-                    <label class="form-label fw-bold">Data Inicial</label>
-                    <input type="date" class="form-control" id="dataInicio" required>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-bold">Data Final</label>
-                    <input type="date" class="form-control" id="dataFim" required>
-                </div>
-                <div class="col-md-4">
-    <label class="form-label fw-bold">Tipo de Relatório</label>
-    <select class="form-select" id="tipoRelatorio" required>
-        <option value="FILA">Resumo de Atendimentos por Fila</option>
-        <option value="USUARIO">Produtividade por Atendente</option>
-        <option value="DETALHADO">Detalhamento de Tempos (Completo)</option>
-    </select>
-</div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100 fw-bold"><i class="bi bi-search me-2"></i>Gerar</button>
-                </div>
-            </form>
-        </div>
-
-        <div class="d-flex justify-content-end mb-3">
-            <button id="btnBaixarPdf" class="btn btn-success fw-bold" style="display: none;" onclick="baixarPDF()">
+    <main class="container py-4 mb-5">
+        <div class="page-header">
+            <div>
+                <h4 class="page-title"><i class="bi bi-bar-chart-line-fill text-primary me-2"></i>Relatórios Gerenciais</h4>
+                <span class="page-subtitle">Consulte indicadores por fila, produtividade por atendente ou tempos detalhados e exporte em PDF.</span>
+            </div>
+            <button id="btnBaixarPdf" class="btn btn-success px-4 py-2 fw-bold" style="display: none;" onclick="baixarPDF()">
                 <i class="bi bi-file-earmark-pdf-fill me-2"></i>Baixar PDF
             </button>
         </div>
 
-        <div class="card-relatorio" id="areaRelatorio">
-            
+        <section class="card-filtro">
+            <h6 class="fw-bold text-dark mb-3">
+                <i class="bi bi-funnel-fill text-primary me-2"></i>Filtros do Relatório
+            </h6>
+            <form id="formRelatorio" class="row g-3 align-items-end">
+                <div class="col-sm-6 col-md-3">
+                    <label for="dataInicio" class="form-label">Data Inicial</label>
+                    <input type="date" class="form-control" id="dataInicio" required>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label for="dataFim" class="form-label">Data Final</label>
+                    <input type="date" class="form-control" id="dataFim" required>
+                </div>
+                <div class="col-md-4">
+                    <label for="tipoRelatorio" class="form-label">Tipo de Relatório</label>
+                    <select class="form-select" id="tipoRelatorio" required>
+                        <option value="FILA">Resumo de Atendimentos por Fila</option>
+                        <option value="USUARIO">Produtividade por Atendente</option>
+                        <option value="DETALHADO">Detalhamento de Tempos (Completo)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
+                        <i class="bi bi-search me-2"></i>Gerar
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card-relatorio" id="areaRelatorio">
             <div class="header-relatorio" id="headerRelatorio">
                 <h3 id="lblEmpresa">NOME DA EMPRESA</h3>
                 <p><strong>Relatório:</strong> <span id="lblNomeRelatorio">---</span></p>
@@ -112,13 +108,15 @@
                 <p><strong>Emitido em:</strong> <span id="lblDataEmissao">---</span></p>
             </div>
 
-            <div id="conteudoTabela" class="text-center text-muted py-5">
-                <i class="bi bi-file-earmark-bar-graph fs-1"></i>
-                <p class="mt-2">Preencha os filtros e clique em "Gerar" para visualizar os dados.</p>
+            <div id="conteudoTabela" class="text-center relatorio-empty">
+                <div class="relatorio-empty-icon">
+                    <i class="bi bi-file-earmark-bar-graph"></i>
+                </div>
+                <h6 class="fw-bold text-dark mb-1">Nenhum relatório gerado</h6>
+                <p class="mb-0 small">Preencha o período e o tipo de relatório acima e clique em <strong>Gerar</strong>.</p>
             </div>
-            
-        </div>
-    </div>
+        </section>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -139,7 +137,7 @@
             const divConteudo = document.getElementById('conteudoTabela');
             const headerRelatorio = document.getElementById('headerRelatorio');
 
-            divConteudo.innerHTML = '<div class="spinner-border text-primary my-4" role="status"></div><p>Gerando...</p>';
+            divConteudo.innerHTML = '<div class="py-4"><div class="spinner-border text-primary mb-2" role="status"></div><p class="text-muted mb-0">Gerando relatório...</p></div>';
             btnPdf.style.display = 'none';
             headerRelatorio.style.display = 'none';
 
@@ -152,7 +150,7 @@
             .then(data => {
                 if (data.sucesso) {
                     if (data.dados.length === 0) {
-                        divConteudo.innerHTML = '<div class="alert alert-warning my-4">Nenhum dado encontrado para o período informado.</div>';
+                        divConteudo.innerHTML = '<div class="alert alert-warning my-3 d-inline-flex align-items-center"><i class="bi bi-info-circle-fill me-2"></i>Nenhum dado encontrado para o período informado.</div>';
                         return;
                     }
 
@@ -165,7 +163,7 @@
                     headerRelatorio.style.display = 'block';
 
                     // 2. Montar a Tabela Dinâmica
-                    let htmlTabela = '<table class="table table-striped table-bordered mt-4"><thead><tr class="table-dark">';
+                    let htmlTabela = '<div class="table-responsive"><table class="table table-striped table-bordered align-middle tabela-relatorio mt-2"><thead><tr class="table-dark">';
                     
                     // Colunas
                     data.colunas.forEach(col => { htmlTabela += `<th>${col}</th>`; });
@@ -178,18 +176,18 @@
                         htmlTabela += '</tr>';
                     });
                     
-                    htmlTabela += '</tbody></table>';
+                    htmlTabela += '</tbody></table></div>';
                     divConteudo.innerHTML = htmlTabela;
                     
                     // Mostra botão de PDF
-                    btnPdf.style.display = 'inline-block';
+                    btnPdf.style.display = 'inline-flex';
 
                 } else {
-                    divConteudo.innerHTML = `<div class="alert alert-danger my-4">Erro: ${data.erro}</div>`;
+                    divConteudo.innerHTML = `<div class="alert alert-danger my-3">Erro: ${data.erro}</div>`;
                 }
             })
             .catch(erro => {
-                divConteudo.innerHTML = '<div class="alert alert-danger my-4">Erro na comunicação com o servidor.</div>';
+                divConteudo.innerHTML = '<div class="alert alert-danger my-3">Erro na comunicação com o servidor.</div>';
             });
         });
 

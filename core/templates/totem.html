@@ -1,72 +1,293 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Totem Autoatendimento</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    
-    <style>
-        body { background-color: #f8f9fa; }
-        .top-bar { background-color: #4a708b; color: white; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; transition: background-color 0.3s; }
-        .config-icons i { font-size: 1.5rem; cursor: pointer; margin-left: 15px; }
-        
-        /* Botões */
-        .btn-fila { font-size: 2rem; font-weight: bold; padding: 20px; margin-bottom: 20px; width: 100%; max-width: 600px; background-color: #4a708b; color: white; border: none; transition: background-color 0.3s; display: block; }
-        .btn-fila:hover { opacity: 0.9; color: white; }
-        
-        .btn-prioridade { height: 100%; min-height: 250px; background-color: #4a708b; color: white; border: none; padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: background-color 0.3s; width: 100%; border-radius: 8px;}
-        .btn-prioridade:hover { opacity: 0.9; color: white; }
-        .titulo-prioridade { font-size: 2rem; font-weight: bold; margin-bottom: 10px; }
-        .texto-lei { font-size: 0.85rem; line-height: 1.2; text-align: center; font-weight: normal; }
-        
-        #areaBotoesFilas { display: flex; flex-direction: column; align-items: center; }
-        .btn-voltar { color: #4a708b; font-size: 4rem; cursor: pointer; transition: color 0.3s; }
-        .btn-voltar:hover { opacity: 0.7; }
+    <link rel="stylesheet" href="{% static 'css/sistema.css' %}">
 
-        /* Estilos da Tela de Sucesso (Tela 3) */
-        .senha-destaque { font-size: 6rem; font-weight: bold; margin: 20px 0; }
+    <style>
+        :root {
+            --totem-cor: #4a708b;
+        }
+
+        body {
+            background: radial-gradient(circle at top, #ffffff 0%, #f1f5f9 65%, #e2e8f0 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+        }
+
+        /* Barra Superior do Totem (usa a cor configurada no modal) */
+        .top-bar {
+            background: none;
+            background-color: var(--totem-cor);
+            color: #ffffff;
+            padding: 14px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background-color 0.3s ease;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.14);
+            border-bottom: none;
+        }
+
+        .totem-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .totem-brand-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.18);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+        }
+
+        .config-icons {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .config-icons i {
+            font-size: 1.45rem;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.12);
+            transition: background-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .config-icons i:hover {
+            background: rgba(255, 255, 255, 0.24);
+            transform: scale(1.05);
+        }
+
+        #relogio {
+            font-size: 1.15rem;
+            font-weight: 700;
+            background: rgba(15, 23, 42, 0.18);
+            padding: 6px 14px;
+            border-radius: 999px;
+            letter-spacing: 0.02em;
+        }
+
+        /* Área Central */
+        .totem-stage {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 32px 20px;
+        }
+
+        .totem-heading {
+            font-weight: 800;
+            color: #0f172a;
+            letter-spacing: -0.02em;
+        }
+
+        .totem-subheading {
+            color: #475569;
+            font-weight: 500;
+        }
+
+        /* Botões de Filas */
+        #areaBotoesFilas {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            width: 100%;
+        }
+
+        .btn-fila {
+            font-size: clamp(1.4rem, 2.6vw, 2rem);
+            font-weight: 800;
+            padding: 26px 32px;
+            width: 100%;
+            max-width: 680px;
+            background-color: var(--totem-cor);
+            color: #ffffff;
+            border: none;
+            border-radius: 18px;
+            box-shadow: 0 12px 26px -10px rgba(15, 23, 42, 0.35);
+            transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            letter-spacing: 0.01em;
+        }
+
+        .btn-fila:hover {
+            color: #ffffff;
+            filter: brightness(1.06);
+            transform: translateY(-3px);
+            box-shadow: 0 16px 32px -10px rgba(15, 23, 42, 0.4);
+        }
+
+        .btn-fila:active {
+            transform: scale(0.98);
+        }
+
+        /* Botões de Prioridade */
+        .btn-prioridade {
+            height: 100%;
+            min-height: 270px;
+            background-color: var(--totem-cor);
+            color: #ffffff;
+            border: none;
+            padding: 28px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+            width: 100%;
+            border-radius: 20px;
+            box-shadow: 0 14px 28px -12px rgba(15, 23, 42, 0.35);
+        }
+
+        .btn-prioridade:hover {
+            color: #ffffff;
+            filter: brightness(1.06);
+            transform: translateY(-4px);
+            box-shadow: 0 18px 34px -10px rgba(15, 23, 42, 0.42);
+        }
+
+        .btn-prioridade:active {
+            transform: scale(0.98);
+        }
+
+        .titulo-prioridade {
+            font-size: clamp(1.45rem, 2.2vw, 2rem);
+            font-weight: 800;
+            margin-bottom: 12px;
+            line-height: 1.2;
+        }
+
+        .texto-lei {
+            font-size: 0.9rem;
+            line-height: 1.4;
+            text-align: center;
+            font-weight: 400;
+            opacity: 0.92;
+            max-width: 92%;
+        }
+
+        /* Botão Voltar */
+        .btn-voltar-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 82px;
+            height: 82px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid #e2e8f0;
+            box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.15);
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .btn-voltar-wrap:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.22);
+        }
+
+        .btn-voltar {
+            color: var(--totem-cor);
+            font-size: 3rem;
+            cursor: pointer;
+            transition: color 0.3s ease, opacity 0.2s ease;
+            line-height: 1;
+        }
+
+        .btn-voltar:hover {
+            opacity: 0.8;
+        }
+
+        /* Tela de Sucesso (Tela 3) */
+        .sucesso-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 24px;
+            padding: 44px 36px;
+            max-width: 580px;
+            margin: 0 auto;
+            box-shadow: 0 22px 45px -16px rgba(15, 23, 42, 0.18);
+        }
+
+        .sucesso-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #dcfce7;
+            color: #166534;
+            padding: 8px 18px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            margin-bottom: 18px;
+        }
+
+        .senha-destaque {
+            font-size: clamp(4.2rem, 9vw, 6.8rem);
+            font-weight: 800;
+            margin: 12px 0 20px;
+            line-height: 1.05;
+            letter-spacing: 0.03em;
+        }
 
         /* Configuração de Ocultação Padrão do Cupom */
         #cupomImpressao { display: none; }
 
-        /* MÁGICA DA IMPRESSORA: Quando o comando imprimir for acionado, esconde tudo e mostra só o cupom */
+        /* IMPRESSORA TÉRMICA: esconde tudo e mostra somente o cupom */
         @media print {
-            /* 1. Zera margens e altura do navegador para evitar a página em branco */
             @page { margin: 0; }
             html, body {
                 margin: 0 !important;
                 padding: 0 !important;
-                height: auto !important; 
+                height: auto !important;
                 min-height: auto !important;
                 overflow: hidden !important;
+                background: white !important;
                 background-color: white !important;
             }
 
-            /* 2. Esconde o Totem */
-            body * { visibility: hidden; display: none !important; } 
-            
-            /* 3. Mostra e posiciona apenas o Cupom */
-            #cupomImpressao, #cupomImpressao * { 
-                visibility: visible; 
-                display: block !important; 
+            body * { visibility: hidden; display: none !important; }
+
+            #cupomImpressao, #cupomImpressao * {
+                visibility: visible;
+                display: block !important;
             }
-            
+
             #cupomImpressao {
                 position: absolute;
                 left: 0;
                 top: 0;
                 margin: 0 !important;
                 padding: 5px !important;
-                width: 100%; /* Largura total do rolo da impressora */
+                width: 100%;
                 text-align: center;
                 font-family: Arial, sans-serif;
                 color: black;
                 page-break-after: avoid !important;
             }
-            
-            /* 4. Estilos do texto do cupom */
+
             .print-senha { font-size: 3.5rem; font-weight: bold; margin: 10px 0; }
             .print-empresa { font-size: 1.2rem; font-weight: bold; margin-bottom: 5px; }
             .print-info { font-size: 1rem; margin: 2px 0; }
@@ -75,35 +296,60 @@
 </head>
 <body>
 
-    <div class="top-bar" id="topBar">
-        <h5 class="mb-0">Totem Autoatendimento</h5>
+    <header class="top-bar" id="topBar">
+        <div class="totem-brand">
+            <span class="totem-brand-icon">
+                <i class="bi bi-ticket-perforated-fill"></i>
+            </span>
+            <h5 class="mb-0 fw-bold">Totem Autoatendimento</h5>
+        </div>
         <div class="config-icons">
             <i class="bi bi-gear-fill" id="btnConfig" title="Configurações"></i>
             <i class="bi bi-fullscreen" id="btnFullscreen" title="Tela Cheia"></i>
-            <span id="relogio" class="ms-3" style="font-size: 1.2rem;"></span>
+            <span id="relogio"></span>
         </div>
-    </div>
+    </header>
 
-    <div class="container text-center mt-5" id="telaFilas">
-        <h4 class="mb-5" id="tituloInstrucao">Selecione uma fila para gerar senha.</h4>
-        <div id="areaBotoesFilas"></div>
-    </div>
+    <main class="totem-stage">
+        <!-- TELA 1: SELEÇÃO DE FILA -->
+        <div class="container text-center" id="telaFilas">
+            <h2 class="totem-heading mb-2" id="tituloInstrucao">Selecione uma fila para gerar senha</h2>
+            <p class="totem-subheading mb-5">Toque na opção desejada abaixo para retirar sua senha de atendimento.</p>
+            <div id="areaBotoesFilas"></div>
+        </div>
 
-    <div class="container text-center mt-4" id="telaPrioridades" style="display: none;">
-        <h3 class="mb-1" id="nomeFilaSelecionada"></h3>
-        <h5 class="mb-4">Selecione um tipo de atendimento</h5>
-        <div class="row justify-content-center align-items-stretch" id="areaBotoesPrioridade"></div>
-        <div class="mt-5"><i class="bi bi-arrow-left btn-voltar" id="btnVoltarTela1" title="Voltar"></i></div>
-    </div>
+        <!-- TELA 2: SELEÇÃO DE PRIORIDADE -->
+        <div class="container text-center" id="telaPrioridades" style="display: none;">
+            <h2 class="totem-heading mb-1" id="nomeFilaSelecionada"></h2>
+            <h5 class="totem-subheading mb-4">Selecione o tipo de atendimento</h5>
+            <div class="row justify-content-center align-items-stretch g-3" id="areaBotoesPrioridade"></div>
+            <div class="mt-5">
+                <span class="btn-voltar-wrap">
+                    <i class="bi bi-arrow-left btn-voltar" id="btnVoltarTela1" title="Voltar"></i>
+                </span>
+            </div>
+        </div>
 
-    <div class="container text-center mt-5" id="telaSucesso" style="display: none;">
-        <h3>Senha</h3>
-        <div class="senha-destaque" id="senhaGeradaExibicao">--</div>
-        <h5>Impressa com Sucesso.</h5>
-        <h5>Aguarde sua chamada.</h5>
-        <div class="mt-5"><i class="bi bi-arrow-left btn-voltar" id="btnVoltarTelaInicio" title="Voltar ao Início"></i></div>
-    </div>
+        <!-- TELA 3: CONFIRMAÇÃO / SENHA EMITIDA -->
+        <div class="container text-center" id="telaSucesso" style="display: none;">
+            <div class="sucesso-card">
+                <div class="sucesso-badge">
+                    <i class="bi bi-check-circle-fill"></i>Senha Impressa com Sucesso
+                </div>
+                <div class="text-uppercase fw-bold text-muted small">Sua Senha</div>
+                <div class="senha-destaque" id="senhaGeradaExibicao">--</div>
+                <h5 class="fw-bold text-dark mb-1">Aguarde sua chamada no painel.</h5>
+                <p class="text-muted small mb-0">Retornando automaticamente para a tela inicial...</p>
+                <div class="mt-4">
+                    <span class="btn-voltar-wrap">
+                        <i class="bi bi-arrow-left btn-voltar" id="btnVoltarTelaInicio" title="Voltar ao Início"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </main>
 
+    <!-- CUPOM DE IMPRESSÃO TÉRMICA -->
     <div id="cupomImpressao">
         <div class="print-empresa" id="printEmpresa">NOME DA UNIDADE</div>
         <div class="print-info" id="printFila">FILA</div>
@@ -113,18 +359,21 @@
         <div class="print-info mt-2">Aguarde ser chamado no painel.</div>
     </div>
 
+    <!-- MODAL CONFIGURAÇÕES DO TOTEM -->
     <div class="modal fade" id="configModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
-      <div class="modal-dialog modal-lg">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title">Configurações do Totem</h5>
+            <h5 class="modal-title fw-bold">
+                <i class="bi bi-gear-fill text-primary me-2"></i>Configurações do Totem
+            </h5>
             <button type="button" class="btn-close" id="btnFecharModal" aria-label="Close" style="display: none;"></button>
           </div>
           <div class="modal-body">
             <form id="formConfig">
               <div class="mb-3">
-                <label class="form-label">Empresa</label>
-                <select class="form-select" id="configEmpresa">
+                <label for="configEmpresa" class="form-label fw-bold">Empresa / Unidade</label>
+                <select class="form-select form-select-lg" id="configEmpresa">
                     <option value="">Selecione uma empresa</option>
                     {% for empresa in empresas %}
                         <option value="{{ empresa.id }}">{{ empresa.nome }}</option>
@@ -132,17 +381,19 @@
                 </select>
               </div>
               <div class="mb-3">
-                <label class="form-label">Cor do Tema</label>
-                <div class="d-flex align-items-center">
-                    <input type="color" class="form-control form-control-color me-2" id="configCor" value="#4a708b">
-                    <input type="text" class="form-control" id="configCorHex" value="#4a708b" style="width: 150px;">
+                <label for="configCor" class="form-label fw-bold">Cor do Tema</label>
+                <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="form-control form-control-color" id="configCor" value="#4a708b" style="width: 64px; height: 44px;">
+                    <input type="text" class="form-control font-monospace" id="configCorHex" value="#4a708b" style="width: 160px;">
                 </div>
               </div>
             </form>
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" id="btnCancelarConfig" style="display: none;">Cancelar</button>
-            <button type="button" class="btn btn-primary" id="btnSalvarConfig">Salvar Configurações</button>
+            <button type="button" class="btn btn-outline-secondary" id="btnCancelarConfig" style="display: none;">Cancelar</button>
+            <button type="button" class="btn btn-primary px-4" id="btnSalvarConfig">
+                <i class="bi bi-check-lg me-1"></i>Salvar Configurações
+            </button>
           </div>
         </div>
       </div>
@@ -181,19 +432,34 @@
             document.getElementById('btnConfig').style.display = disp;
         });
 
+        // Sincronização entre seletor visual e campo hex
+        const inputCor = document.getElementById('configCor');
+        const inputCorHex = document.getElementById('configCorHex');
+        inputCor.addEventListener('input', () => { inputCorHex.value = inputCor.value; });
+        inputCorHex.addEventListener('input', () => {
+            if (/^#[0-9A-F]{6}$/i.test(inputCorHex.value)) {
+                inputCor.value = inputCorHex.value;
+            }
+        });
+
         // Lógica de Telas
         function renderizarFilas() {
             const areaBotoes = document.getElementById('areaBotoesFilas');
             const empresaIdSalva = localStorage.getItem('totem_empresa');
             const corSalva = localStorage.getItem('totem_cor') || '#4a708b';
-            areaBotoes.innerHTML = ''; 
+            areaBotoes.innerHTML = '';
 
             if (!empresaIdSalva) return;
 
             const filasDaEmpresa = todasAsFilas.filter(fila => fila.empresa_id == empresaIdSalva);
+            if (filasDaEmpresa.length === 0) {
+                areaBotoes.innerHTML = '<div class="alert alert-warning px-4">Nenhuma fila ativa encontrada para esta empresa.</div>';
+                return;
+            }
+
             filasDaEmpresa.forEach(fila => {
                 const btn = document.createElement('button');
-                btn.className = 'btn btn-fila shadow-sm';
+                btn.className = 'btn btn-fila';
                 btn.textContent = fila.nome;
                 btn.style.backgroundColor = corSalva;
                 btn.onclick = () => abrirTelaPrioridades(fila);
@@ -221,8 +487,8 @@
 
         function criarBotaoPrioridade(cor, tipo, titulo, lei, colClass) {
             return `
-                <div class="${colClass} p-2">
-                    <button class="btn-prioridade shadow" style="background-color: ${cor}" onclick="gerarSenha('${tipo}')">
+                <div class="${colClass}">
+                    <button class="btn-prioridade" style="background-color: ${cor}" onclick="gerarSenha('${tipo}')">
                         <span class="titulo-prioridade text-center">${titulo}</span>
                         <span class="texto-lei mt-2">${lei}</span>
                     </button>
@@ -242,8 +508,7 @@
 
         // Comunicação com o Servidor (Back-end)
         function gerarSenha(tipoPrioridade) {
-            // Evita duplos cliques
-            telaPrioridades.style.display = 'none'; 
+            telaPrioridades.style.display = 'none';
 
             fetch('/api/gerar-senha/', {
                 method: 'POST',
@@ -256,24 +521,17 @@
             .then(response => response.json())
             .then(data => {
                 if(data.sucesso) {
-                    // Preenche a Tela de Sucesso
                     document.getElementById('senhaGeradaExibicao').textContent = data.senha;
                     document.getElementById('senhaGeradaExibicao').style.color = localStorage.getItem('totem_cor') || '#4a708b';
-                    
-                    // Preenche o Cupom Invisível da Impressora
+
                     document.getElementById('printEmpresa').textContent = data.empresa;
                     document.getElementById('printFila').textContent = data.fila;
                     document.getElementById('printPrioridade').textContent = data.prioridade_texto;
                     document.getElementById('printSenha').textContent = data.senha;
                     document.getElementById('printData').textContent = data.data_hora;
 
-                    // Exibe a tela de sucesso
                     telaSucesso.style.display = 'block';
-
-                    // Aciona a impressora do navegador
                     window.print();
-
-                    // Após 5 segundos, volta automaticamente para o início
                     tempoRetorno = setTimeout(voltarParaInicio, 5000);
                 } else {
                     alert("Erro ao gerar senha: " + data.erro);
@@ -296,17 +554,19 @@
             const empresa = document.getElementById('configEmpresa').value;
             let cor = document.getElementById('configCorHex').value;
             if (!empresa) return alert("Selecione uma empresa.");
-            
-            localStorage.setItem('totem_empresa', empresa);
-            localStorage.setItem('totem_cor', /^#[0-9A-F]{6}$/i.test(cor) ? cor : '#4a708b');
 
-            aplicarCores(localStorage.getItem('totem_cor'));
-            renderizarFilas(); 
+            const corValida = /^#[0-9A-F]{6}$/i.test(cor) ? cor : '#4a708b';
+            localStorage.setItem('totem_empresa', empresa);
+            localStorage.setItem('totem_cor', corValida);
+
+            aplicarCores(corValida);
+            renderizarFilas();
             voltarParaInicio();
             configModal.hide();
         });
 
         function aplicarCores(cor) {
+            document.documentElement.style.setProperty('--totem-cor', cor);
             document.getElementById('topBar').style.backgroundColor = cor;
             document.querySelectorAll('.btn-voltar').forEach(btn => btn.style.color = cor);
             document.querySelectorAll('.btn-fila, .btn-prioridade').forEach(btn => btn.style.backgroundColor = cor);
@@ -316,7 +576,7 @@
         window.onload = () => {
             const cor = localStorage.getItem('totem_cor') || '#4a708b';
             const emp = localStorage.getItem('totem_empresa');
-            
+
             document.getElementById('configCor').value = cor;
             document.getElementById('configCorHex').value = cor;
             aplicarCores(cor);

@@ -79,3 +79,31 @@ class Senha(models.Model):
 
     def __str__(self):
         return self.codigo_impresso
+
+
+class ConfiguracaoPainel(models.Model):
+    MODO_CHOICES = (
+        ('TELA_CHEIA', 'Tela Cheia (Padrão)'),
+        ('TELA_DIVIDIDA', 'Tela Dividida (50% / 50%)'),
+    )
+    ORIGEM_VIDEO_CHOICES = (
+        ('YOUTUBE', 'Link do YouTube'),
+        ('LOCAL_SERVIDOR', 'Vídeo Enviado ao Servidor'),
+        ('LOCAL_MAQUINA', 'Arquivo Local no Computador da TV'),
+    )
+
+    empresa = models.OneToOneField(Empresa, on_delete=models.CASCADE, related_name='config_painel')
+    modo_exibicao = models.CharField(max_length=20, choices=MODO_CHOICES, default='TELA_CHEIA')
+    origem_video = models.CharField(max_length=20, choices=ORIGEM_VIDEO_CHOICES, default='YOUTUBE')
+    youtube_url = models.CharField(max_length=500, null=True, blank=True)
+    video_arquivo = models.FileField(upload_to='videos_painel/', null=True, blank=True)
+    video_mutado = models.BooleanField(default=True)
+    video_loop = models.BooleanField(default=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Configuração do Painel'
+        verbose_name_plural = 'Configurações dos Painéis'
+
+    def __str__(self):
+        return f"Painel - {self.empresa.nome} ({self.get_modo_exibicao_display()})"

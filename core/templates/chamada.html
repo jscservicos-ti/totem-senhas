@@ -1,193 +1,230 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Recepção / Triagem</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{% static 'css/sistema.css' %}">
     <style>
-        body { background-color: #f4f6f9; }
-        .top-bar { background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
-        .sidebar { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); height: 100%; }
-        .table-container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        
-        .tr-selecionada { 
-            background-color: #cfe2ff !important; 
-            border-left: 6px solid #0d6efd !important; 
+        .section-kicker {
+            font-size: 0.74rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
-        
-        .badge-chamada { background-color: #f39c12; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
-        .badge-nao-chamada { background-color: #3498db; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
-        .badge-encaminhada { background-color: #17a2b8; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
-        .badge-finalizada { background-color: #28a745; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
-        
-        .box-local { background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 15px; margin-top: 25px; text-align: center; }
-        
-        .nav-link-custom { color: #bdc3c7; text-decoration: none; margin-right: 15px; transition: 0.3s; }
-        .nav-link-custom:hover, .nav-link-custom.active { color: white; font-weight: bold; }
-        .dropdown-menu { border: none; border-radius: 8px; margin-top: 10px; }
-
+        .filter-option {
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            transition: background-color 0.15s ease;
+        }
+        .filter-option:hover {
+            background-color: var(--bg-surface-subtle);
+        }
+        .filter-option .form-check-input {
+            margin-left: 0;
+            margin-right: 8px;
+        }
+        .action-bar {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            margin-top: 16px;
+            box-shadow: var(--shadow-xs);
+        }
         .btn-opcao-fluxo {
-            height: 100px;
-            font-size: 1.2rem;
-            font-weight: bold;
+            min-height: 108px;
+            font-size: 1.12rem;
+            font-weight: 700;
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            transition: transform 0.2s;
+            border-radius: var(--radius-md);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+            padding: 16px;
         }
-        .btn-opcao-fluxo:hover { transform: scale(1.02); }
+        .btn-opcao-fluxo:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #16a34a;
+            display: inline-block;
+            box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+        }
     </style>
 </head>
 <body>
 
-    <div class="top-bar">
-        <div style="display: flex; align-items: center; gap: 30px;">
-            <h5 style="margin: 0; font-weight: bold;">Recepção</h5>
-            <nav style="display: flex; align-items: center;">
-                
-                {% if request.user.perfil == 'RECEPCIONISTA' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/chamada/" class="nav-link-custom active">Recepção</a>
-                {% endif %}
+    {% include '_navbar.html' with titulo_barra='Recepção' menu_ativo='recepcao' %}
 
-                {% if request.user.perfil == 'CONSULTORIO' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/medico/" class="nav-link-custom">Consultório</a>
-                {% endif %}
-                
-                {% if request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/relatorios/" class="nav-link-custom">Relatórios</a>
-                {% endif %}
-
-                {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <div class="dropdown">
-                        <a href="#" class="nav-link-custom dropdown-toggle" data-bs-toggle="dropdown">Gestão</a>
-                        <ul class="dropdown-menu shadow">
-                            <li><a class="dropdown-item" href="/gestao/filas/"><i class="bi bi-list-ol me-2"></i>Filas</a></li>
-                            <li><a class="dropdown-item" href="/gestao/empresas/"><i class="bi bi-building me-2"></i>Empresas</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="/gestao/usuarios/"><i class="bi bi-people-fill me-2"></i>Usuários</a></li>
-                        </ul>
-                    </div>
-                {% endif %}
-            </nav>
+    <main class="container-fluid px-3 px-lg-4 py-4">
+        {% if erro %}
+        <div class="alert alert-warning d-flex align-items-center shadow-sm mb-4" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+            <span>{{ erro }}</span>
         </div>
-        <div style="display: flex; align-items: center; gap: 15px;">
-            <span style="font-size: 14px;">Usuário: {{ request.user.username }}</span>
-            <a href="/alterar-senha/" class="btn btn-sm btn-outline-light">Senha</a>
-            <form action="/logout/" method="post" style="margin: 0;">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-danger">Sair</button>
-            </form>
-        </div>
-    </div>
+        {% endif %}
 
-    <div class="container-fluid mt-4">
-        <div class="row">
-            <div class="col-md-3">
-                <div class="sidebar">
-                    <h6 class="fw-bold mb-3">Status</h6>
-                    
-                    <div class="form-check mb-2">
-                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusFila" value="FILA" checked>
-                        <label class="form-check-label fw-bold" for="statusFila">Todas (Fila de Espera)</label>
+        <div class="row g-4 align-items-start">
+            <!-- SIDEBAR DE FILTROS -->
+            <div class="col-lg-3">
+                <aside class="sidebar">
+                    <div class="section-kicker">
+                        <i class="bi bi-funnel-fill text-primary"></i>Status das Senhas
                     </div>
 
-                    <div class="form-check mb-2">
-                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusEncaminhadas" value="ENCAMINHADA">
-                        <label class="form-check-label text-info" for="statusEncaminhadas">Encaminhadas</label>
+                    <div class="d-flex flex-column gap-1 mb-4">
+                        <div class="form-check filter-option m-0">
+                            <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusFila" value="FILA" checked>
+                            <label class="form-check-label fw-semibold" for="statusFila">Todas (Fila de Espera)</label>
+                        </div>
+
+                        <div class="form-check filter-option m-0">
+                            <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusEncaminhadas" value="ENCAMINHADA">
+                            <label class="form-check-label fw-semibold text-info-emphasis" for="statusEncaminhadas">Encaminhadas</label>
+                        </div>
+
+                        <div class="form-check filter-option m-0">
+                            <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusFinalizadas" value="FINALIZADA">
+                            <label class="form-check-label fw-semibold text-success" for="statusFinalizadas">Finalizadas</label>
+                        </div>
                     </div>
 
-                    <div class="form-check mb-4">
-                        <input class="form-check-input filtro-status" type="radio" name="statusFilter" id="statusFinalizadas" value="FINALIZADA">
-                        <label class="form-check-label text-success" for="statusFinalizadas">Finalizadas</label>
-                    </div>
+                    <hr class="my-3 text-muted opacity-25">
 
-                    <h6 class="fw-bold mb-3">Filas de Chegada</h6>
-                    <div id="listaFilas">
+                    <div class="section-kicker">
+                        <i class="bi bi-list-check text-primary"></i>Filas de Chegada
+                    </div>
+                    <div id="listaFilas" class="d-flex flex-column gap-1">
                         {% for fila in filas %}
-                        <div class="form-check mb-1">
+                        <div class="form-check filter-option m-0">
                             <input class="form-check-input filtro-fila" type="checkbox" value="{{ fila.id }}" id="fila_{{ fila.id }}">
                             <label class="form-check-label" for="fila_{{ fila.id }}">{{ fila.nome }}</label>
                         </div>
                         {% endfor %}
-                        <small class="text-muted mt-2 d-block">Marque para filtrar.</small>
+                        <small class="text-muted mt-2 d-block px-1">Marque uma ou mais filas para filtrar.</small>
                     </div>
 
                     <div class="box-local">
-                        <h6 class="text-muted mb-1" style="font-size: 0.85rem;">Local de Atendimento:</h6>
+                        <div class="text-muted small fw-semibold mb-1">
+                            <i class="bi bi-geo-alt-fill text-primary me-1"></i>Local de Atendimento
+                        </div>
                         <div id="displayLocalChamada" class="fw-bold fs-5 text-primary mb-3">Não Definido</div>
-                        <button class="btn btn-outline-secondary btn-sm w-100 fw-bold" onclick="abrirModalLocal()">
-                            <i class="bi bi-geo-alt-fill me-1"></i> Alterar Local
+                        <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-bold" onclick="abrirModalLocal()">
+                            <i class="bi bi-pencil-square me-1"></i>Alterar Local
+                        </button>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- TABELA PRINCIPAL E AÇÕES -->
+            <div class="col-lg-9">
+                <section class="table-container">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-3 border-bottom">
+                        <div>
+                            <h5 class="fw-bold mb-0" id="tituloTabela">Senhas Aguardando Recepção</h5>
+                            {% if empresa_nome %}
+                                <small class="text-muted"><i class="bi bi-building me-1"></i>{{ empresa_nome }}</small>
+                            {% endif %}
+                        </div>
+                        <span class="badge bg-light text-secondary border d-inline-flex align-items-center gap-2 py-2 px-3">
+                            <span class="live-dot"></span>Atualização automática
+                        </span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light" id="tabelaHeader"></thead>
+                            <tbody id="tabelaSenhas"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <div class="action-bar d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <small class="text-muted">
+                        <i class="bi bi-hand-index-thumb me-1 text-primary"></i>Clique em uma senha na fila para habilitar as ações.
+                    </small>
+                    <div class="d-flex flex-wrap justify-content-end gap-2">
+                        <button class="btn btn-primary px-4 py-2" id="btnChamar" disabled>
+                            <i class="bi bi-megaphone-fill me-2"></i>Chamar no Painel
+                        </button>
+
+                        <button class="btn btn-success px-4 py-2" id="btnEncaminhar" disabled>
+                            <i class="bi bi-arrow-right-circle-fill me-2"></i>Atender / Encaminhar
+                        </button>
+
+                        <button class="btn btn-outline-danger px-4 py-2" id="btnExcluir" disabled>
+                            <i class="bi bi-trash-fill me-2"></i>Excluir
                         </button>
                     </div>
                 </div>
             </div>
-
-            <div class="col-md-9">
-                <div class="table-container">
-                    <h5 class="mb-3" id="tituloTabela">Senhas Aguardando Recepção</h5>
-                    <table class="table table-hover align-middle">
-                        <thead class="table-light" id="tabelaHeader">
-                            </thead>
-                        <tbody id="tabelaSenhas"></tbody>
-                    </table>
-                </div>
-
-                <div class="d-flex justify-content-end mt-3 gap-2">
-                    <button class="btn btn-primary px-4 py-2" id="btnChamar" disabled>
-                        <i class="bi bi-megaphone-fill me-2"></i>Chamar no Painel
-                    </button>
-                    
-                    <button class="btn btn-success px-4 py-2" id="btnEncaminhar" disabled>
-                        <i class="bi bi-arrow-right-circle-fill me-2"></i>Atender / Encaminhar
-                    </button>
-                    
-                    <button class="btn btn-danger px-4 py-2" id="btnExcluir" disabled>
-                        <i class="bi bi-trash-fill me-2"></i>Excluir
-                    </button>
-                </div>
-            </div>
         </div>
-    </div>
+    </main>
 
+    <!-- MODAL CONFIGURAR LOCAL -->
     <div class="modal fade" id="modalLocalChamada" tabindex="-1" data-bs-backdrop="static">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title">Configurar Local</h5>
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-geo-alt-fill me-2"></i>Configurar Local
+                    </h5>
                 </div>
                 <div class="modal-body">
-                    <label class="form-label">Onde você está? (Ex: Recepção 1)</label>
-                    <input type="text" class="form-control" id="inputLocalChamada" value="Recepção">
+                    <label for="inputLocalChamada" class="form-label">Onde você está? (Ex.: Recepção 1, Guichê 02)</label>
+                    <input type="text" class="form-control form-control-lg" id="inputLocalChamada" value="Recepção">
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-primary w-100" id="btnSalvarLocal">Confirmar</button>
+                    <button type="button" class="btn btn-primary btn-lg w-100" id="btnSalvarLocal">
+                        <i class="bi bi-check-lg me-1"></i>Confirmar Local
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- MODAL NOME DO PACIENTE -->
     <div class="modal fade" id="modalNomePaciente" tabindex="-1">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title">Dados do Paciente</h5>
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-person-vcard-fill me-2"></i>Dados do Paciente
+                    </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <label class="form-label fw-bold">Nome Completo:</label>
-                    <input type="text" class="form-control form-control-lg" id="inputNomePaciente" placeholder="Digite o nome..." autocomplete="off">
+                    <label for="inputNomePaciente" class="form-label fw-bold">Nome Completo:</label>
+                    <input type="text" class="form-control form-control-lg" id="inputNomePaciente" placeholder="Digite o nome do paciente..." autocomplete="off">
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-success" id="btnSalvarNomeEProsseguir">Próximo <i class="bi bi-arrow-right"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-success px-4" id="btnSalvarNomeEProsseguir">
+                        Próximo <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- MODAL ESCOLHA DO FLUXO -->
     <div class="modal fade" id="modalEscolhaFluxo" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
@@ -197,16 +234,16 @@
                 </div>
                 <div class="modal-body p-4">
                     <div class="d-grid gap-3">
-                        <button class="btn btn-primary btn-opcao-fluxo shadow-sm" onclick="escolherFluxo('MEDICO')">
-                            <i class="bi bi-person-badge-fill fs-3 mb-1"></i>
-                            Encaminhar p/ Atendimento
-                            <small class="fw-normal" style="font-size: 0.8rem;">(Vai para a tela do Consultório)</small>
+                        <button type="button" class="btn btn-primary btn-opcao-fluxo shadow-sm" onclick="escolherFluxo('MEDICO')">
+                            <i class="bi bi-person-badge-fill fs-2 mb-1"></i>
+                            <span>Encaminhar p/ Atendimento</span>
+                            <small class="fw-normal opacity-75 mt-1" style="font-size: 0.82rem;">Envia o paciente para a tela do Consultório</small>
                         </button>
-                        
-                        <button class="btn btn-secondary btn-opcao-fluxo shadow-sm" onclick="escolherFluxo('FINALIZAR')">
-                            <i class="bi bi-check-circle-fill fs-3 mb-1"></i>
-                            Finalizar Atendimento
-                            <small class="fw-normal" style="font-size: 0.8rem;">(Encerra a senha aqui)</small>
+
+                        <button type="button" class="btn btn-outline-secondary btn-opcao-fluxo shadow-sm" onclick="escolherFluxo('FINALIZAR')">
+                            <i class="bi bi-check-circle-fill fs-2 mb-1"></i>
+                            <span>Finalizar Atendimento</span>
+                            <small class="fw-normal opacity-75 mt-1" style="font-size: 0.82rem;">Encerra a senha diretamente na recepção</small>
                         </button>
                     </div>
                 </div>
@@ -268,23 +305,18 @@
             let senhasFiltradas = todasSenhas.filter(s => {
                 if (checkboxesFilas.length > 0 && !checkboxesFilas.includes(s.fila_id.toString())) return false;
                 
-                // LÓGICA ATUALIZADA DOS FILTROS
                 if (statusSelecionado === 'FILA') {
-                    // Todas (Chamadas e Não Chamadas que estão esperando)
                     return s.status === 'EMITIDA' || s.status === 'CHAMADA';
                 } 
                 else if (statusSelecionado === 'ENCAMINHADA') {
-                    // Já foram para o médico
                     return s.status === 'AGUARDANDO' || s.status === 'CHAMADA_NOMINAL';
                 } 
                 else if (statusSelecionado === 'FINALIZADA') {
-                    // Histórico de conclusão
                     return s.status === 'ATENDIDA' || s.status === 'FINALIZADA' || s.status === 'NAO_COMPARECEU';
                 }
                 return true;
             });
 
-            // Configuração das Colunas e Título
             if (statusSelecionado === 'FILA') {
                 titulo.textContent = 'Fila de Espera (Aguardando Recepção)';
                 thead.innerHTML = `
@@ -298,7 +330,6 @@
                     </tr>
                 `;
             } else {
-                // Para Encaminhadas e Finalizadas, mostramos o NOME DO PACIENTE
                 if (statusSelecionado === 'ENCAMINHADA') titulo.textContent = 'Pacientes Encaminhados ao Médico';
                 else titulo.textContent = 'Histórico de Atendimentos';
 
@@ -316,14 +347,13 @@
 
             if (senhasFiltradas.length === 0) {
                 const cols = 6;
-                tbody.innerHTML = `<tr><td colspan="${cols}" class="text-center py-4 text-muted">Nenhuma senha encontrada.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${cols}" class="text-center py-5 text-muted"><i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>Nenhuma senha encontrada.</td></tr>`;
                 return;
             }
 
             senhasFiltradas.forEach(s => {
                 const tr = document.createElement('tr');
                 
-                // Só permite clicar se estiver na FILA (EMITIDA ou CHAMADA)
                 const permiteAcao = (s.status === 'EMITIDA' || s.status === 'CHAMADA');
                 
                 if (permiteAcao) {
@@ -339,13 +369,12 @@
                 else if(s.status === 'AGUARDANDO') badge = '<span class="badge-encaminhada">Encaminhada</span>';
                 else if(s.status === 'CHAMADA_NOMINAL') badge = '<span class="badge-chamada">Em Consultório</span>';
                 else if(s.status === 'ATENDIDA' || s.status === 'FINALIZADA') badge = '<span class="badge-finalizada">Finalizada</span>';
-                else if(s.status === 'NAO_COMPARECEU') badge = '<span class="badge bg-danger">Não Compareceu</span>';
+                else if(s.status === 'NAO_COMPARECEU') badge = '<span class="badge-nao-compareceu">Não Compareceu</span>';
                 else badge = '<span class="badge-nao-chamada">Aguardando</span>';
 
-                // Se NÃO for a Fila, mostra a coluna Paciente
                 if (statusSelecionado !== 'FILA') {
                     const nomeExibicao = s.nome_paciente ? s.nome_paciente : '<span class="text-muted fst-italic">--</span>';
-                    const icone = (s.status === 'FINALIZADA' || s.status === 'ATENDIDA') ? '<i class="bi bi-check-all text-success"></i>' : (s.status === 'NAO_COMPARECEU' ? '<i class="bi bi-x-circle text-danger"></i>' : '');
+                    const icone = (s.status === 'FINALIZADA' || s.status === 'ATENDIDA') ? '<i class="bi bi-check-all text-success fs-5"></i>' : (s.status === 'NAO_COMPARECEU' ? '<i class="bi bi-x-circle text-danger fs-5"></i>' : '');
                     
                     tr.innerHTML = `
                         <td class="fw-bold text-primary">${nomeExibicao}</td>
@@ -356,13 +385,12 @@
                         <td class="text-end">${icone}</td>
                     `;
                 } else {
-                    // Layout da Fila (Sem Paciente, com Hora)
                     const icone = permiteAcao ? '<i class="bi bi-hand-index-thumb"></i>' : '';
                     tr.innerHTML = `
                         <td class="fw-bold fs-5">${s.codigo}</td>
                         <td>${s.fila_nome}</td>
                         <td>${s.prioridade}</td>
-                        <td>${s.hora}</td>
+                        <td class="text-muted">${s.hora}</td>
                         <td>${badge}</td>
                         <td class="text-end text-muted">${icone}</td>
                     `;

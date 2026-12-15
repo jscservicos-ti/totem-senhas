@@ -84,9 +84,14 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = '/static/'
-
-# ADICIONE ESTA LINHA:
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Media files (Vídeos enviados para o Painel de Chamadas)
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# Permite envio do cabeçalho Referer para players incorporados do YouTube (corrige Erro 153)
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -96,9 +101,5 @@ AUTH_USER_MODEL = 'core.Usuario'
 
 # --- CONFIGURAÇÕES DE AUTENTICAÇÃO ---
 LOGIN_URL = '/login/'
-
-# AQUI ESTÁ A CORREÇÃO:
-# Aponta para a rota 'inicio' (definida no urls.py), que executa a lógica de redirecionamento no views.py
-LOGIN_REDIRECT_URL = 'inicio' 
-
+LOGIN_REDIRECT_URL = 'inicio'
 LOGOUT_REDIRECT_URL = '/login/'

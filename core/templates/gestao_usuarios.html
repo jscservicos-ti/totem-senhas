@@ -1,79 +1,59 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestão de Usuários</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{% static 'css/sistema.css' %}">
     <style>
-        body { background-color: #f4f6f9; }
-        .top-bar { background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
-        
-        /* CSS Padronizado do Menu */
-        .nav-link-custom { color: #bdc3c7; text-decoration: none; margin-right: 15px; transition: 0.3s; font-size: 0.95rem; }
-        .nav-link-custom:hover, .nav-link-custom.active { color: white; font-weight: bold; }
-        .dropdown-menu { border: none; border-radius: 8px; margin-top: 10px; }
-        
-        .content-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-top: 20px; }
+        .avatar-circle {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--brand-soft);
+            color: var(--brand-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+        .perfil-option {
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .perfil-option:hover {
+            border-color: #93c5fd;
+            background: var(--brand-soft);
+        }
     </style>
 </head>
 <body>
 
-    <div class="top-bar" style="background-color: #2c3e50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
-        <div style="display: flex; align-items: center; gap: 30px;">
-            <h5 style="margin: 0; font-weight: bold;">Gestão de Usuários</h5>
-            
-            <nav style="display: flex; align-items: center;">
-                
-                {% if request.user.perfil == 'RECEPCIONISTA' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/chamada/" class="nav-link-custom">Recepção</a>
-                {% endif %}
+    {% include '_navbar.html' with titulo_barra='Gestão de Usuários' menu_ativo='gestao' submenu_ativo='usuarios' %}
 
-                {% if request.user.perfil == 'CONSULTORIO' or request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/medico/" class="nav-link-custom">Consultório</a>
-                {% endif %}
-                
-                {% if request.user.perfil == 'ADMINISTRATIVO' or request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <a href="/relatorios/" class="nav-link-custom">Relatórios</a>
-                {% endif %}
-
-                {% if request.user.perfil == 'FULL' or request.user.is_superuser %}
-                    <div class="dropdown">
-                        <a href="#" class="nav-link-custom dropdown-toggle active" data-bs-toggle="dropdown">Gestão</a>
-                        <ul class="dropdown-menu shadow">
-                            <li><a class="dropdown-item" href="/gestao/filas/"><i class="bi bi-list-ol me-2"></i>Filas</a></li>
-                            <li><a class="dropdown-item" href="/gestao/empresas/"><i class="bi bi-building me-2"></i>Empresas</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item active" href="/gestao/usuarios/"><i class="bi bi-people-fill me-2"></i>Usuários</a></li>
-                        </ul>
-                    </div>
-                {% endif %}
-            </nav>
-        </div>
-
-        <div style="display: flex; align-items: center; gap: 15px;">
-            <span style="font-size: 14px;">Usuário: {{ request.user.username }}</span>
-            <a href="/alterar-senha/" class="btn btn-sm btn-outline-light">Senha</a>
-            <form action="/logout/" method="post" style="margin: 0;">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-danger">Sair</button>
-            </form>
-        </div>
-    </div>
-
-    <div class="container mt-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+    <main class="container py-4 mb-5">
+        <div class="page-header">
             <div>
-                <h4 class="mb-0">Usuários do Sistema</h4>
-                <small class="text-muted">A senha padrão para novos usuários ou senhas resetadas é <b>mudar@123</b></small>
+                <h4 class="page-title"><i class="bi bi-people-fill text-primary me-2"></i>Usuários do Sistema</h4>
+                <span class="page-subtitle">A senha padrão para novos cadastros ou senhas resetadas é <code class="fw-bold">mudar@123</code> (com troca obrigatória no acesso).</span>
             </div>
-            <button class="btn btn-primary" onclick="abrirModalNovo()">
-                <i class="bi bi-person-plus-fill me-1"></i> Novo Usuário
+            <button type="button" class="btn btn-primary px-4 py-2 fw-bold" onclick="abrirModalNovo()">
+                <i class="bi bi-person-plus-fill me-1"></i>Novo Usuário
             </button>
         </div>
 
-        <div class="content-card">
+        <section class="content-card">
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
                     <thead class="table-light">
@@ -89,35 +69,42 @@
                     <tbody>
                         {% for u in usuarios %}
                         <tr>
-                            <td class="fw-bold">{{ u.first_name }} {{ u.last_name }}</td>
-                            <td>{{ u.username }}</td>
-                            <td>{{ u.empresa.nome|default:"-" }}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="avatar-circle">
+                                        <i class="bi bi-person-fill"></i>
+                                    </span>
+                                    <span class="fw-bold text-dark">{{ u.first_name }} {{ u.last_name }}</span>
+                                </div>
+                            </td>
+                            <td><span class="font-monospace text-secondary fw-semibold">{{ u.username }}</span></td>
+                            <td class="text-muted">{{ u.empresa.nome|default:"-" }}</td>
                             <td>
                                 {% if u.perfil == 'FULL' %}
-                                    <span class="badge bg-dark">Gestor TI</span>
+                                    <span class="badge bg-dark px-3 py-2"><i class="bi bi-shield-lock-fill me-1"></i>Gestor TI</span>
                                 {% elif u.perfil == 'ADMINISTRATIVO' %}
-                                    <span class="badge bg-warning text-dark">Administrativo</span>
+                                    <span class="badge-chamada">Administrativo</span>
                                 {% elif u.perfil == 'CONSULTORIO' %}
-                                    <span class="badge bg-primary">Médico/Consultório</span>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">Médico/Consultório</span>
                                 {% else %}
-                                    <span class="badge bg-info text-dark">Recepcionista</span>
+                                    <span class="badge-encaminhada">Recepcionista</span>
                                 {% endif %}
                             </td>
                             <td>
                                 {% if u.is_active %}
-                                    <span class="badge bg-success">Ativo</span>
+                                    <span class="badge-finalizada"><i class="bi bi-check-circle-fill"></i>Ativo</span>
                                 {% else %}
-                                    <span class="badge bg-secondary">Inativo</span>
+                                    <span class="badge bg-secondary-subtle text-secondary border">Inativo</span>
                                 {% endif %}
                             </td>
-                            <td class="text-end">
-                                <button class="btn btn-sm btn-outline-warning me-1" 
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-warning me-1" 
                                     data-id="{{ u.id }}" 
                                     onclick="resetarSenha(this.dataset.id)" title="Resetar Senha para mudar@123">
                                     <i class="bi bi-key-fill"></i>
                                 </button>
                                 
-                                <button class="btn btn-sm btn-outline-primary me-1" 
+                                <button type="button" class="btn btn-sm btn-outline-primary me-1" 
                                     data-id="{{ u.id }}"
                                     data-username="{{ u.username }}"
                                     data-first="{{ u.first_name }}"
@@ -131,7 +118,7 @@
                                     <i class="bi bi-pencil-fill"></i>
                                 </button>
 
-                                <button class="btn btn-sm btn-outline-danger" 
+                                <button type="button" class="btn btn-sm btn-outline-danger" 
                                     data-id="{{ u.id }}" 
                                     onclick="excluirUsuario(this.dataset.id)" title="Excluir">
                                     <i class="bi bi-trash-fill"></i>
@@ -140,34 +127,37 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="text-center py-4 text-muted">Nenhum usuário cadastrado.</td>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-people fs-2 d-block mb-2 opacity-50"></i>
+                                Nenhum usuário cadastrado.
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 
     <div class="modal fade" id="modalUsuario" tabindex="-1">
-        <div class="modal-dialog modal-lg">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="tituloModal">Cadastro de Usuário</h5>
+                    <h5 class="modal-title fw-bold" id="tituloModal">Cadastro de Usuário</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <form id="formUsuario">
                         <input type="hidden" id="userId">
                         
-                        <div class="row mb-3">
+                        <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label text-danger">Nome de Login *</label>
-                                <input type="text" class="form-control" id="userName" required placeholder="Ex: joao.silva">
-                                <small class="text-muted" id="avisoSenha">A senha será gerada como: mudar@123</small>
+                                <label for="userName" class="form-label">Nome de Login <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="userName" required placeholder="Ex.: joao.silva">
+                                <small class="text-muted" id="avisoSenha">A senha inicial será gerada como: <strong>mudar@123</strong></small>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label text-danger">Empresa / Unidade *</label>
+                                <label for="userEmpresa" class="form-label">Empresa / Unidade <span class="text-danger">*</span></label>
                                 <select class="form-select" id="userEmpresa" required>
                                     <option value="">Selecione...</option>
                                     {% for emp in empresas %}
@@ -177,69 +167,85 @@
                             </div>
                         </div>
 
-                        <div class="row mb-3">
+                        <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label text-danger">Nome *</label>
+                                <label for="userFirst" class="form-label">Nome <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="userFirst" required>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Sobrenome</label>
+                                <label for="userLast" class="form-label">Sobrenome</label>
                                 <input type="text" class="form-control" id="userLast">
                             </div>
                         </div>
 
-                        <div class="row mb-3">
+                        <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label">CPF</label>
+                                <label for="userCpf" class="form-label">CPF</label>
                                 <input type="text" class="form-control" id="userCpf" placeholder="Apenas números" maxlength="11">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Data de Nascimento</label>
+                                <label for="userNascimento" class="form-label">Data de Nascimento</label>
                                 <input type="date" class="form-control" id="userNascimento">
                             </div>
                         </div>
 
-                        <div class="mb-3 border p-3 rounded bg-light">
-                            <label class="form-label fw-bold mb-2">Perfil de Acesso:</label>
+                        <div class="mb-3 border p-3 rounded-3 bg-light">
+                            <label class="form-label fw-bold text-dark mb-2 d-block">
+                                <i class="bi bi-shield-check me-1 text-primary"></i>Perfil de Acesso
+                            </label>
                             
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="radio" name="perfilAcesso" id="perfilRecepcionista" value="RECEPCIONISTA" checked>
-                                <label class="form-check-label" for="perfilRecepcionista">
-                                    <strong>Recepcionista</strong> (Acesso à Recepção)
-                                </label>
-                            </div>
+                            <div class="d-grid gap-2">
+                                <div class="perfil-option">
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="radio" name="perfilAcesso" id="perfilRecepcionista" value="RECEPCIONISTA" checked>
+                                        <label class="form-check-label d-block" for="perfilRecepcionista">
+                                            <strong>Recepcionista</strong> <span class="text-muted small">— Acesso à Recepção</span>
+                                        </label>
+                                    </div>
+                                </div>
 
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="radio" name="perfilAcesso" id="perfilConsultorio" value="CONSULTORIO">
-                                <label class="form-check-label" for="perfilConsultorio">
-                                    <strong>Consultório</strong> (Acesso à Tela do Médico)
-                                </label>
-                            </div>
+                                <div class="perfil-option">
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="radio" name="perfilAcesso" id="perfilConsultorio" value="CONSULTORIO">
+                                        <label class="form-check-label d-block" for="perfilConsultorio">
+                                            <strong>Consultório</strong> <span class="text-muted small">— Acesso à Tela do Médico</span>
+                                        </label>
+                                    </div>
+                                </div>
 
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="radio" name="perfilAcesso" id="perfilAdministrativo" value="ADMINISTRATIVO">
-                                <label class="form-check-label" for="perfilAdministrativo">
-                                    <strong>Administrativo</strong> (Recepção + Médico + Relatórios)
-                                </label>
-                            </div>
+                                <div class="perfil-option">
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="radio" name="perfilAcesso" id="perfilAdministrativo" value="ADMINISTRATIVO">
+                                        <label class="form-check-label d-block" for="perfilAdministrativo">
+                                            <strong>Administrativo</strong> <span class="text-muted small">— Recepção + Médico + Relatórios</span>
+                                        </label>
+                                    </div>
+                                </div>
 
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="perfilAcesso" id="perfilFull" value="FULL">
-                                <label class="form-check-label" for="perfilFull">
-                                    <strong>Gestor de TI</strong> (Acesso Total + Painel Admin)
-                                </label>
+                                <div class="perfil-option">
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="radio" name="perfilAcesso" id="perfilFull" value="FULL">
+                                        <label class="form-check-label d-block" for="perfilFull">
+                                            <strong>Gestor de TI</strong> <span class="text-muted small">— Acesso Total + Painel Admin + Backup e TV</span>
+                                        </label>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="form-check form-switch mt-3">
-                            <input class="form-check-input" type="checkbox" id="userAtivo" checked>
-                            <label class="form-check-label" for="userAtivo">Usuário Ativo (Pode fazer login)</label>
+                        <div class="p-3 rounded-3 bg-light border">
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" id="userAtivo" checked>
+                                <label class="form-check-label fw-semibold" for="userAtivo">Usuário Ativo (Pode fazer login)</label>
+                            </div>
                         </div>
                     </form>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-primary" onclick="salvarUsuario()">Salvar Cadastro</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary px-4" onclick="salvarUsuario()">
+                        <i class="bi bi-check-lg me-1"></i>Salvar Cadastro
+                    </button>
                 </div>
             </div>
         </div>
@@ -259,7 +265,6 @@
             document.getElementById('userCpf').value = '';
             document.getElementById('userNascimento').value = '';
             
-            // CORREÇÃO: Usa o ID correto (perfilRecepcionista) em vez do antigo (perfilPadrao)
             document.getElementById('perfilRecepcionista').checked = true;
             
             document.getElementById('userAtivo').checked = true;
@@ -273,7 +278,7 @@
         }
 
         function abrirModalEditar(botao) {
-            limparFormulario(); // Limpa antes para garantir estado limpo
+            limparFormulario();
 
             document.getElementById('userId').value = botao.dataset.id;
             document.getElementById('userName').value = botao.dataset.username;
@@ -284,7 +289,6 @@
             document.getElementById('userCpf').value = botao.dataset.cpf !== 'None' ? botao.dataset.cpf : '';
             document.getElementById('userNascimento').value = botao.dataset.nascimento !== 'None' ? botao.dataset.nascimento : '';
             
-            // Lógica para selecionar o perfil correto
             const perfil = botao.dataset.perfil;
             if (perfil === 'FULL') {
                 document.getElementById('perfilFull').checked = true;
@@ -293,7 +297,6 @@
             } else if (perfil === 'CONSULTORIO') {
                 document.getElementById('perfilConsultorio').checked = true;
             } else {
-                // CORREÇÃO: ID correto aqui também
                 document.getElementById('perfilRecepcionista').checked = true;
             }
             

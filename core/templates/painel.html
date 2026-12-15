@@ -5,62 +5,478 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painel de Atendimento</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    
+
     <style>
-        body, html { height: 100%; margin: 0; background-color: #f4f6f9; overflow: hidden; font-family: Arial, sans-serif; }
-        
-        .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 30px; color: white; transition: background-color 0.3s; height: 80px; }
-        .logo-area { display: flex; align-items: center; }
-        .logo-img { max-height: 60px; max-width: 150px; margin-right: 15px; display: none; background: white; padding: 5px; border-radius: 5px;}
-        .unidade-nome { font-size: 1.8rem; font-weight: bold; margin: 0; text-transform: uppercase; }
-        .config-icons i { font-size: 2rem; cursor: pointer; margin-left: 20px; }
-        
-        .titles-bar { display: flex; background-color: #2c3e50; color: white; text-align: center; font-weight: bold; font-size: 1.5rem; padding: 10px 0; }
-        .col-left { width: 65%; border-right: 2px solid #bdc3c7; }
-        .col-right { width: 35%; }
-
-        .content-area { display: flex; height: calc(100vh - 140px); }
-        
-        .current-call { width: 65%; display: flex; flex-direction: column; justify-content: center; align-items: center; border-right: 2px solid #bdc3c7; padding: 40px; }
-        .label-senha { font-size: 3rem; color: #2c3e50; font-weight: bold; }
-        
-        /* ATENÇÃO: A fonte do valor agora é controlada via JS para caber nomes grandes */
-        .value-senha { font-weight: bold; color: #000; margin: 20px 0; line-height: 1.1; text-align: center; }
-        
-        .label-sala { font-size: 3rem; color: #2c3e50; font-weight: bold; margin-top: 30px; }
-        .value-sala { font-size: 6rem; font-weight: bold; color: #000; }
-
-        .history-call { width: 35%; padding: 20px; display: flex; flex-direction: column; }
-        .history-item { display: flex; justify-content: space-between; align-items: center; background: white; padding: 20px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
-        .hist-senha { font-weight: bold; color: #000; }
-        .hist-sala { font-size: 2rem; color: #7f8c8d; font-weight: bold; }
-
-        #flashOverlay {
-            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-            display: none; flex-direction: column; justify-content: center; align-items: center;
-            z-index: 9999; text-align: center; padding: 20px;
+        :root {
+            --cor-tema: #4a708b;
+            --font-tv: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+            --tv-bg: #e2e8f0;
+            --tv-surface: #ffffff;
+            --tv-dark: #0f172a;
+            --tv-dark-soft: #1e293b;
         }
-        /* A fonte do flash também será ajustada via JS */
-        .flash-senha { font-weight: bold; color: white; margin: 0; line-height: 1.1; text-shadow: 4px 4px 10px rgba(0,0,0,0.5); width: 100%; word-wrap: break-word;}
-        .flash-sala { font-size: 8rem; font-weight: bold; color: white; margin-top: 20px; text-shadow: 4px 4px 10px rgba(0,0,0,0.5); }
-        
+
+        body, html {
+            height: 100%;
+            margin: 0;
+            background-color: var(--tv-bg);
+            overflow: hidden;
+            font-family: var(--font-tv);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* BARRA SUPERIOR DA TV */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 32px;
+            color: #ffffff;
+            background-color: var(--cor-tema);
+            transition: background-color 0.3s ease;
+            height: 82px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.22);
+            position: relative;
+            z-index: 10;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .logo-img {
+            max-height: 58px;
+            max-width: 150px;
+            margin-right: 16px;
+            display: none;
+            background: #ffffff;
+            padding: 5px 8px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .unidade-nome {
+            font-size: clamp(1.25rem, 2.2vw, 1.9rem);
+            font-weight: 800;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .config-icons {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-shrink: 0;
+        }
+
+        #relogio {
+            font-size: clamp(1.2rem, 1.8vw, 1.7rem);
+            font-weight: 800;
+            background: rgba(15, 23, 42, 0.22);
+            padding: 6px 18px;
+            border-radius: 999px;
+            letter-spacing: 0.03em;
+        }
+
+        .config-icons i {
+            font-size: 1.7rem;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.14);
+            transition: background-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .config-icons i:hover {
+            background: rgba(255, 255, 255, 0.26);
+            transform: scale(1.05);
+        }
+
+        /* PALCO PRINCIPAL (ALTERNA ENTRE 100% E 50%/50%) */
+        .main-stage {
+            display: flex;
+            width: 100%;
+            height: calc(100vh - 82px);
+            overflow: hidden;
+        }
+
+        .panel-senhas-wrapper {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .panel-video-wrapper {
+            display: none;
+            width: 50%;
+            height: 100%;
+            background-color: #020617;
+            position: relative;
+            border-left: 4px solid var(--tv-dark);
+            overflow: hidden;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* FAIXA DE TÍTULOS */
+        .titles-bar {
+            display: flex;
+            background: linear-gradient(90deg, var(--tv-dark) 0%, var(--tv-dark-soft) 100%);
+            color: #ffffff;
+            text-align: center;
+            font-weight: 800;
+            font-size: clamp(1.05rem, 1.5vw, 1.4rem);
+            letter-spacing: 0.08em;
+            padding: 11px 0;
+            flex-shrink: 0;
+        }
+
+        .col-left {
+            width: 65%;
+            border-right: 2px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .col-right {
+            width: 35%;
+        }
+
+        /* ÁREA DE CONTEÚDO (MODO TELA CHEIA 100%) */
+        .content-area {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+        }
+
+        .current-call {
+            width: 65%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-right: 2px solid #cbd5e1;
+            padding: 28px 36px;
+        }
+
+        .current-call-card {
+            background: var(--tv-surface);
+            border: 2px solid #cbd5e1;
+            border-top: 8px solid var(--cor-tema);
+            border-radius: 26px;
+            box-shadow: 0 20px 45px -18px rgba(15, 23, 42, 0.22);
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 28px 32px;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        @keyframes pulseDestaque {
+            0% { transform: scale(0.97); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+            50% { transform: scale(1.015); box-shadow: 0 0 0 18px rgba(37, 99, 235, 0); }
+            100% { transform: scale(1); box-shadow: 0 20px 45px -18px rgba(15, 23, 42, 0.22); }
+        }
+
+        .nova-chamada-anim {
+            animation: pulseDestaque 0.85s ease-out;
+        }
+
+        .label-senha {
+            font-size: clamp(1.6rem, 2.5vw, 2.5rem);
+            color: #475569;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .value-senha {
+            font-weight: 800;
+            color: #020617;
+            margin: 14px 0 22px;
+            line-height: 1.05;
+            text-align: center;
+            word-break: break-word;
+            letter-spacing: -0.02em;
+        }
+
+        .sala-divider {
+            width: 55%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #cbd5e1, transparent);
+            margin-bottom: 20px;
+        }
+
+        .label-sala {
+            font-size: clamp(1.4rem, 2.1vw, 2.1rem);
+            color: #475569;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            margin-top: 0;
+        }
+
+        .value-sala {
+            font-size: clamp(3rem, 5.4vw, 5.6rem);
+            font-weight: 800;
+            color: #ffffff;
+            background-color: var(--cor-tema);
+            padding: 10px 42px;
+            border-radius: 18px;
+            margin-top: 12px;
+            line-height: 1.1;
+            text-align: center;
+            box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.35);
+            max-width: 100%;
+            word-break: break-word;
+        }
+
+        /* HISTÓRICO LATERAL */
+        .history-call {
+            width: 35%;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--tv-surface);
+            padding: 18px 22px;
+            border-radius: 16px;
+            border: 1px solid #cbd5e1;
+            border-left: 7px solid var(--cor-tema);
+            box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.15);
+            gap: 14px;
+        }
+
+        .hist-senha {
+            font-weight: 800;
+            color: #0f172a;
+            word-break: break-word;
+            line-height: 1.15;
+        }
+
+        .hist-sala {
+            font-size: clamp(1.25rem, 1.8vw, 1.85rem);
+            color: #334155;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 6px 14px;
+            border-radius: 10px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .titulo-historico-dividido {
+            display: none;
+            background: linear-gradient(90deg, var(--tv-dark) 0%, var(--tv-dark-soft) 100%);
+            color: #ffffff;
+            text-align: center;
+            font-weight: 800;
+            font-size: 1.1rem;
+            padding: 8px 0;
+            flex-shrink: 0;
+            letter-spacing: 0.08em;
+        }
+
+        /* ==================================================================
+           MODO TELA DIVIDIDA (50% SENHAS / 50% VÍDEO)
+           ================================================================== */
+
+        body.modo-dividido .panel-senhas-wrapper { width: 50%; }
+        body.modo-dividido .panel-video-wrapper { display: flex; }
+
+        body.modo-dividido .titles-bar { font-size: 1.15rem; padding: 9px 0; }
+        body.modo-dividido .col-left { width: 100%; border-right: none; }
+        body.modo-dividido .col-right { display: none; }
+
+        body.modo-dividido .content-area {
+            flex-direction: column;
+        }
+
+        body.modo-dividido .current-call {
+            width: 100%;
+            height: 58%;
+            border-right: none;
+            padding: 14px 18px;
+            flex-shrink: 0;
+        }
+
+        body.modo-dividido .current-call-card {
+            padding: 16px 22px;
+            border-radius: 20px;
+            border-top-width: 6px;
+        }
+
+        body.modo-dividido .label-senha { font-size: clamp(1.05rem, 1.5vw, 1.55rem); }
+        body.modo-dividido .value-senha { margin: 6px 0 12px; }
+        body.modo-dividido .sala-divider { margin-bottom: 10px; }
+        body.modo-dividido .label-sala { font-size: clamp(1rem, 1.4vw, 1.4rem); }
+        body.modo-dividido .value-sala {
+            font-size: clamp(2rem, 3.6vw, 3.8rem);
+            padding: 8px 28px;
+            margin-top: 8px;
+            border-radius: 14px;
+        }
+
+        body.modo-dividido .titulo-historico-dividido { display: block; }
+
+        body.modo-dividido .history-call {
+            width: 100%;
+            flex: 1;
+            padding: 12px 18px;
+            gap: 10px;
+            overflow-y: auto;
+        }
+
+        body.modo-dividido .history-item {
+            padding: 12px 16px;
+            border-radius: 12px;
+            border-left-width: 6px;
+        }
+
+        body.modo-dividido .hist-sala {
+            font-size: clamp(1rem, 1.5vw, 1.5rem);
+            padding: 4px 12px;
+        }
+
+        /* CONTAINERS DE VÍDEO */
+        .video-slot {
+            width: 100%;
+            height: 100%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        #iframeYoutube {
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+
+        #playerVideoLocal {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000000;
+        }
+
+        .local-picker-box {
+            color: #ffffff;
+            text-align: center;
+            max-width: 440px;
+            padding: 34px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px dashed rgba(255, 255, 255, 0.28);
+            backdrop-filter: blur(8px);
+        }
+
+        #btnTrocarVideoLocal {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            z-index: 20;
+            opacity: 0.35;
+            transition: opacity 0.2s ease;
+            display: none;
+            border-radius: 10px;
+        }
+
+        #btnTrocarVideoLocal:hover { opacity: 1; }
+
+        /* FLASH OVERLAY DE NOVA CHAMADA */
+        #flashOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            text-align: center;
+            padding: 32px;
+        }
+
+        .flash-senha {
+            font-weight: 800;
+            color: #ffffff;
+            margin: 0;
+            line-height: 1.08;
+            text-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            width: 100%;
+            word-wrap: break-word;
+        }
+
+        .flash-sala {
+            font-size: clamp(3.5rem, 7vw, 7.5rem);
+            font-weight: 800;
+            color: #ffffff;
+            margin-top: 28px;
+            padding: 12px 48px;
+            border-radius: 22px;
+            background: rgba(0, 0, 0, 0.28);
+            text-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        }
+
         @keyframes piscar {
             0%   { background-color: var(--cor-tema, #4a708b); }
-            50%  { background-color: red; }
+            50%  { background-color: #dc2626; }
             100% { background-color: var(--cor-tema, #4a708b); }
         }
+
         .animar-piscar { animation: piscar 1s infinite; }
-        
-        #alertaAudio { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; display: none; }
+
+        #alertaAudio {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: none;
+            border-radius: 14px;
+            font-size: 1rem;
+            padding: 14px 24px;
+        }
+
+        .modal-content {
+            border: none;
+            border-radius: 16px;
+            overflow: hidden;
+        }
     </style>
 </head>
 <body>
 
     <audio id="audioAlerta" src="{% static 'audio/som_senha.mp3' %}" preload="auto"></audio>
 
-    <div id="alertaAudio" class="alert alert-warning shadow">
+    <div id="alertaAudio" class="alert alert-warning shadow-lg border-0">
         <i class="bi bi-volume-mute-fill me-2"></i><strong>Clique em qualquer lugar da tela</strong> para ativar o áudio das chamadas.
     </div>
 
@@ -69,45 +485,97 @@
         <div class="flash-sala" id="flashSalaTexto">--</div>
     </div>
 
-    <div class="top-bar" id="topBar">
+    <header class="top-bar" id="topBar">
         <div class="logo-area">
             <img id="imgLogo" class="logo-img" src="" alt="Logo">
             <h1 class="unidade-nome" id="txtUnidade">NOME DA UNIDADE</h1>
         </div>
         <div class="config-icons">
-            <span id="relogio" class="me-4" style="font-size: 1.8rem; font-weight: bold;"></span>
+            <span id="relogio"></span>
             <i class="bi bi-gear-fill" id="btnConfig" title="Configurações"></i>
             <i class="bi bi-fullscreen" id="btnFullscreen" title="Tela Cheia"></i>
         </div>
-    </div>
+    </header>
 
-    <div class="titles-bar">
-        <div class="col-left">CHAMADA ATUAL</div>
-        <div class="col-right">ÚLTIMAS CHAMADAS</div>
-    </div>
+    <div class="main-stage">
+        <!-- METADE / ÁREA DE SENHAS -->
+        <div class="panel-senhas-wrapper">
+            <div class="titles-bar">
+                <div class="col-left">CHAMADA ATUAL</div>
+                <div class="col-right">ÚLTIMAS CHAMADAS</div>
+            </div>
 
-    <div class="content-area">
-        <div class="current-call">
-            <div class="label-senha">SENHA</div>
-            <div class="value-senha" id="atualSenha" style="font-size: 10rem;">---</div>
-            <div class="label-sala">LOCAL</div>
-            <div class="value-sala" id="atualSala">---</div>
+            <div class="content-area">
+                <div class="current-call">
+                    <div class="current-call-card" id="cardChamadaAtual">
+                        <div class="label-senha">SENHA</div>
+                        <div class="value-senha" id="atualSenha" style="font-size: 10rem;">---</div>
+                        <div class="sala-divider"></div>
+                        <div class="label-sala">LOCAL</div>
+                        <div class="value-sala" id="atualSala">---</div>
+                    </div>
+                </div>
+                <div class="titulo-historico-dividido">ÚLTIMAS CHAMADAS</div>
+                <div class="history-call" id="areaHistorico"></div>
+            </div>
         </div>
-        <div class="history-call" id="areaHistorico"></div>
+
+        <!-- METADE DE VÍDEO (VISÍVEL SOMENTE NO MODO TELA DIVIDIDA) -->
+        <div class="panel-video-wrapper" id="panelVideoWrapper">
+            <input type="file" id="inputVideoMaquinaLocal" accept="video/mp4,video/webm,video/ogg,video/quicktime" style="display: none;">
+
+            <button type="button" class="btn btn-sm btn-dark border-light" id="btnTrocarVideoLocal" title="Trocar vídeo local deste computador">
+                <i class="bi bi-folder2-open me-1"></i>Trocar vídeo
+            </button>
+
+            <div class="video-slot" id="containerYoutube">
+                <iframe id="iframeYoutube" title="Vídeo do Painel" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+            </div>
+
+            <div class="video-slot" id="containerVideoHtml">
+                <video id="playerVideoLocal" autoplay playsinline></video>
+            </div>
+
+            <div class="video-slot" id="containerLocalMaquinaPrompt">
+                <div class="local-picker-box">
+                    <i class="bi bi-film display-4 text-info mb-3 d-block"></i>
+                    <h4 class="fw-bold mb-2">Vídeo Local da TV</h4>
+                    <p class="small text-light opacity-75 mb-4">
+                        Selecione um arquivo de vídeo (.mp4, .webm ou .ogg) armazenado neste computador para iniciar a reprodução contínua.
+                    </p>
+                    <button type="button" class="btn btn-primary btn-lg fw-bold px-4" id="btnSelecionarVideoLocal">
+                        <i class="bi bi-folder2-open me-2"></i>Selecionar Vídeo deste Computador
+                    </button>
+                </div>
+            </div>
+
+            <div class="video-slot" id="containerVideoAviso">
+                <div class="local-picker-box">
+                    <i class="bi bi-tv display-4 text-warning mb-3 d-block"></i>
+                    <h5 class="fw-bold mb-2">Mídia não configurada</h5>
+                    <p class="small text-light opacity-75 mb-0">
+                        Configure o link do YouTube ou envie um vídeo em <strong>Gestão → Painel / TV</strong> (perfil Gestor TI).
+                    </p>
+                </div>
+            </div>
+        </div>
     </div>
 
+    <!-- MODAL CONFIGURAÇÕES DO PAINEL -->
     <div class="modal fade" id="configModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
-      <div class="modal-dialog modal-lg">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title">Configurações do Painel</h5>
+            <h5 class="modal-title fw-bold">
+                <i class="bi bi-tv-fill text-primary me-2"></i>Configurações do Painel
+            </h5>
             <button type="button" class="btn-close" id="btnFecharModal" aria-label="Close" style="display: none;"></button>
           </div>
           <div class="modal-body">
             <form id="formConfig">
               <div class="row">
                   <div class="col-md-6 mb-3">
-                    <label class="form-label fw-bold">Empresa</label>
+                    <label for="configEmpresa" class="form-label fw-bold">Empresa</label>
                     <select class="form-select" id="configEmpresa">
                         <option value="">Selecione uma empresa</option>
                         {% for empresa in empresas %}
@@ -116,31 +584,33 @@
                     </select>
                   </div>
                   <div class="col-md-6 mb-3">
-                    <label class="form-label fw-bold">Cor do Tema</label>
+                    <label for="configCor" class="form-label fw-bold">Cor do Tema</label>
                     <input type="color" class="form-control form-control-color w-100" id="configCor" value="#4a708b">
                   </div>
               </div>
               <div class="row">
                   <div class="col-md-6 mb-3">
-                    <label class="form-label fw-bold">Nome da Unidade</label>
-                    <input type="text" class="form-control" id="configUnidade" placeholder="Ex: Hospital Municipal">
+                    <label for="configUnidade" class="form-label fw-bold">Nome da Unidade</label>
+                    <input type="text" class="form-control" id="configUnidade" placeholder="Ex.: Hospital Municipal">
                   </div>
                   <div class="col-md-6 mb-3">
-                    <label class="form-label fw-bold">Logo da Unidade</label>
+                    <label for="configLogo" class="form-label fw-bold">Logo da Unidade</label>
                     <input type="file" class="form-control" id="configLogo" accept="image/*">
                   </div>
               </div>
-              <div class="mb-3 mt-3">
+              <div class="mb-3 mt-2">
                 <label class="form-label fw-bold">Filas que este painel irá chamar:</label>
-                <div id="areaCheckboxesFilas" class="p-3 border rounded" style="max-height: 200px; overflow-y: auto; background: #f8f9fa;">
+                <div id="areaCheckboxesFilas" class="p-3 border rounded-3" style="max-height: 200px; overflow-y: auto; background: #f8fafc;">
                     Selecione uma empresa primeiro.
                 </div>
               </div>
             </form>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" id="btnCancelarConfig" style="display: none;">Cancelar</button>
-            <button type="button" class="btn btn-primary" id="btnSalvarConfig">Salvar Configurações</button>
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" id="btnCancelarConfig" style="display: none;">Cancelar</button>
+            <button type="button" class="btn btn-primary px-4" id="btnSalvarConfig">
+                <i class="bi bi-check-lg me-1"></i>Salvar Configurações
+            </button>
           </div>
         </div>
       </div>
@@ -152,23 +622,46 @@
     <script>
         const filasDataElement = document.getElementById('filas-data').textContent;
         const todasAsFilas = filasDataElement ? JSON.parse(filasDataElement) : [];
-        let ultimaChamadaTimestamp = null; 
+        let ultimaChamadaTimestamp = null;
         let filasSelecionadas = [];
         let audioDesbloqueado = false;
+
+        // Estado do Modo Tela Dividida / Vídeo
+        let ultimaVersaoConfigPainel = null;
+        let configPainelAtual = null;
+        let modoDivididoAtivo = false;
+        let urlObjetoLocalMaquina = null;
+
+        const containerYoutube = document.getElementById('containerYoutube');
+        const iframeYoutube = document.getElementById('iframeYoutube');
+        const containerVideoHtml = document.getElementById('containerVideoHtml');
+        const playerVideoLocal = document.getElementById('playerVideoLocal');
+        const containerLocalMaquinaPrompt = document.getElementById('containerLocalMaquinaPrompt');
+        const containerVideoAviso = document.getElementById('containerVideoAviso');
+        const inputVideoMaquinaLocal = document.getElementById('inputVideoMaquinaLocal');
+        const btnSelecionarVideoLocal = document.getElementById('btnSelecionarVideoLocal');
+        const btnTrocarVideoLocal = document.getElementById('btnTrocarVideoLocal');
 
         // --- DESBLOQUEADOR DE ÁUDIO ---
         document.body.addEventListener('click', function() {
             if (!audioDesbloqueado) {
                 const audio = document.getElementById('audioAlerta');
                 const alerta = document.getElementById('alertaAudio');
-                
-                audio.muted = true; 
+
+                audio.muted = true;
                 audio.play().then(() => {
                     audio.pause();
                     audio.currentTime = 0;
-                    audio.muted = false; 
+                    audio.muted = false;
                     audioDesbloqueado = true;
-                    alerta.style.display = 'none'; 
+                    alerta.style.display = 'none';
+
+                    if (configPainelAtual && configPainelAtual.modo_exibicao === 'TELA_DIVIDIDA' && !configPainelAtual.video_mutado) {
+                        if (containerVideoHtml.style.display === 'flex') {
+                            playerVideoLocal.muted = false;
+                            playerVideoLocal.play().catch(() => {});
+                        }
+                    }
                 }).catch(e => {
                     alerta.classList.remove('alert-warning');
                     alerta.classList.add('alert-danger');
@@ -195,6 +688,105 @@
             document.getElementById('btnConfig').style.display = visibilidade;
         });
 
+        // --- GERENCIAMENTO DO MODO TELA DIVIDIDA E VÍDEO ---
+        function ocultarTodosSlotsVideo() {
+            containerYoutube.style.display = 'none';
+            containerVideoHtml.style.display = 'none';
+            containerLocalMaquinaPrompt.style.display = 'none';
+            containerVideoAviso.style.display = 'none';
+            btnTrocarVideoLocal.style.display = 'none';
+        }
+
+        function pararReproducaoVideo() {
+            iframeYoutube.removeAttribute('src');
+            playerVideoLocal.pause();
+            playerVideoLocal.removeAttribute('src');
+            playerVideoLocal.load();
+        }
+
+        function reproduzirVideoHtml(srcUrl, mutado, loop) {
+            ocultarTodosSlotsVideo();
+            containerVideoHtml.style.display = 'flex';
+            playerVideoLocal.loop = !!loop;
+            playerVideoLocal.muted = mutado || !audioDesbloqueado;
+            if (playerVideoLocal.getAttribute('data-current-src') !== srcUrl) {
+                playerVideoLocal.src = srcUrl;
+                playerVideoLocal.setAttribute('data-current-src', srcUrl);
+                playerVideoLocal.load();
+            }
+            playerVideoLocal.play().catch(() => {
+                playerVideoLocal.muted = true;
+                playerVideoLocal.play().catch(() => {});
+            });
+        }
+
+        function aplicarConfiguracaoPainel(config) {
+            if (!config) return;
+            configPainelAtual = config;
+
+            if (config.versao_config === ultimaVersaoConfigPainel) return;
+            ultimaVersaoConfigPainel = config.versao_config;
+
+            modoDivididoAtivo = (config.modo_exibicao === 'TELA_DIVIDIDA');
+            document.body.classList.toggle('modo-dividido', modoDivididoAtivo);
+
+            if (!modoDivididoAtivo) {
+                ocultarTodosSlotsVideo();
+                pararReproducaoVideo();
+                playerVideoLocal.removeAttribute('data-current-src');
+                return;
+            }
+
+            ocultarTodosSlotsVideo();
+
+            if (config.origem_video === 'YOUTUBE') {
+                playerVideoLocal.pause();
+                playerVideoLocal.removeAttribute('src');
+                playerVideoLocal.removeAttribute('data-current-src');
+
+                if (config.youtube_embed_url) {
+                    containerYoutube.style.display = 'flex';
+                    if (iframeYoutube.getAttribute('src') !== config.youtube_embed_url) {
+                        iframeYoutube.setAttribute('src', config.youtube_embed_url);
+                    }
+                } else {
+                    iframeYoutube.removeAttribute('src');
+                    containerVideoAviso.style.display = 'flex';
+                }
+            } else if (config.origem_video === 'LOCAL_SERVIDOR') {
+                iframeYoutube.removeAttribute('src');
+                if (config.video_url) {
+                    reproduzirVideoHtml(config.video_url, config.video_mutado, config.video_loop);
+                } else {
+                    containerVideoAviso.style.display = 'flex';
+                }
+            } else if (config.origem_video === 'LOCAL_MAQUINA') {
+                iframeYoutube.removeAttribute('src');
+                if (urlObjetoLocalMaquina) {
+                    reproduzirVideoHtml(urlObjetoLocalMaquina, config.video_mutado, config.video_loop);
+                    btnTrocarVideoLocal.style.display = 'inline-block';
+                } else {
+                    containerLocalMaquinaPrompt.style.display = 'flex';
+                }
+            }
+        }
+
+        btnSelecionarVideoLocal.addEventListener('click', () => inputVideoMaquinaLocal.click());
+        btnTrocarVideoLocal.addEventListener('click', () => inputVideoMaquinaLocal.click());
+
+        inputVideoMaquinaLocal.addEventListener('change', () => {
+            const file = inputVideoMaquinaLocal.files && inputVideoMaquinaLocal.files[0];
+            if (!file) return;
+            if (urlObjetoLocalMaquina) {
+                URL.revokeObjectURL(urlObjetoLocalMaquina);
+            }
+            urlObjetoLocalMaquina = URL.createObjectURL(file);
+            const mutado = configPainelAtual ? configPainelAtual.video_mutado : true;
+            const loop = configPainelAtual ? configPainelAtual.video_loop : true;
+            reproduzirVideoHtml(urlObjetoLocalMaquina, mutado, loop);
+            btnTrocarVideoLocal.style.display = 'inline-block';
+        });
+
         function buscarDadosPainel() {
             const empId = localStorage.getItem('painel_empresa');
             if (!empId || filasSelecionadas.length === 0) return;
@@ -211,12 +803,20 @@
         }
 
         function atualizarTela(data) {
+            if (data.config_painel) {
+                aplicarConfiguracaoPainel(data.config_painel);
+            }
+
             const areaHistorico = document.getElementById('areaHistorico');
             areaHistorico.innerHTML = '';
-            
-            // --- ATUALIZAÇÃO: Histórico com ajuste de fonte ---
+
             data.ultimas.forEach(item => {
-                const tamanhoFonte = item.tipo_chamada === 'NOME' ? '1.5rem' : '3rem';
+                let tamanhoFonte;
+                if (modoDivididoAtivo) {
+                    tamanhoFonte = item.tipo_chamada === 'NOME' ? 'clamp(1.05rem, 1.45vw, 1.45rem)' : 'clamp(1.5rem, 2.2vw, 2.3rem)';
+                } else {
+                    tamanhoFonte = item.tipo_chamada === 'NOME' ? 'clamp(1.35rem, 1.8vw, 1.85rem)' : 'clamp(2.2rem, 3vw, 3rem)';
+                }
                 areaHistorico.innerHTML += `
                     <div class="history-item">
                         <div class="hist-senha" style="font-size: ${tamanhoFonte}">${item.codigo}</div>
@@ -225,51 +825,67 @@
                 `;
             });
 
+            const elSenha = document.getElementById('atualSenha');
+            const elSala = document.getElementById('atualSala');
+            const elLabel = document.querySelector('.label-senha');
+
             if (data.atual) {
-                const elSenha = document.getElementById('atualSenha');
-                const elSala = document.getElementById('atualSala');
-                const elLabel = document.querySelector('.label-senha');
-                
                 elSenha.textContent = data.atual.codigo;
                 elSala.textContent = data.atual.guiche;
 
-                // --- ATUALIZAÇÃO: Detecção de Nome vs Senha ---
                 const isNome = data.atual.tipo_chamada === 'NOME';
-                
+
                 if (isNome) {
                     elLabel.textContent = 'PACIENTE';
-                    elSenha.style.fontSize = '5rem'; // Fonte menor para nomes
+                    elSenha.style.fontSize = modoDivididoAtivo ? 'clamp(2rem, 3.3vw, 3.6rem)' : 'clamp(3rem, 4.8vw, 5.2rem)';
                 } else {
                     elLabel.textContent = 'SENHA';
-                    elSenha.style.fontSize = '10rem'; // Fonte original para senhas
+                    elSenha.style.fontSize = modoDivididoAtivo ? 'clamp(3.8rem, 6.6vw, 7rem)' : 'clamp(5.5rem, 9.5vw, 10rem)';
                 }
 
                 if (ultimaChamadaTimestamp !== null && ultimaChamadaTimestamp !== data.atual.hora_chamada) {
+                    const cardAtual = document.getElementById('cardChamadaAtual');
+                    cardAtual.classList.remove('nova-chamada-anim');
+                    void cardAtual.offsetWidth;
+                    cardAtual.classList.add('nova-chamada-anim');
+
                     dispararAlerta(data.atual.codigo, data.atual.guiche, isNome);
                 }
                 ultimaChamadaTimestamp = data.atual.hora_chamada;
+            } else {
+                elLabel.textContent = 'SENHA';
+                elSenha.textContent = '---';
+                elSenha.style.fontSize = modoDivididoAtivo ? 'clamp(3.5rem, 6vw, 6.2rem)' : 'clamp(5.5rem, 9vw, 9.5rem)';
+                elSala.textContent = '---';
+                if (ultimaChamadaTimestamp === null) {
+                    ultimaChamadaTimestamp = 0;
+                }
             }
         }
 
         function dispararAlerta(texto, sala, isNome) {
             const overlay = document.getElementById('flashOverlay');
             const elFlashSenha = document.getElementById('flashSenhaTexto');
-            
+
             elFlashSenha.textContent = texto;
             document.getElementById('flashSalaTexto').textContent = sala;
-            
-            // --- ATUALIZAÇÃO: Ajuste de fonte no Flash ---
+
             if (isNome) {
-                elFlashSenha.style.fontSize = '6rem';
+                elFlashSenha.style.fontSize = 'clamp(3.2rem, 6vw, 6.5rem)';
             } else {
-                elFlashSenha.style.fontSize = '15rem';
+                elFlashSenha.style.fontSize = 'clamp(6rem, 13vw, 14rem)';
             }
-            
+
             document.documentElement.style.setProperty('--cor-tema', localStorage.getItem('painel_cor') || '#4a708b');
-            
+
             overlay.classList.add('animar-piscar');
             overlay.style.display = 'flex';
-            
+
+            const videoEstavaComSom = (containerVideoHtml.style.display === 'flex' && !playerVideoLocal.muted);
+            if (videoEstavaComSom) {
+                playerVideoLocal.muted = true;
+            }
+
             const audio = document.getElementById('audioAlerta');
             if (audioDesbloqueado) {
                 audio.currentTime = 0;
@@ -281,17 +897,20 @@
             setTimeout(() => {
                 overlay.style.display = 'none';
                 overlay.classList.remove('animar-piscar');
+                if (videoEstavaComSom && configPainelAtual && !configPainelAtual.video_mutado) {
+                    playerVideoLocal.muted = false;
+                }
             }, 6000);
         }
 
         const configModal = new bootstrap.Modal(document.getElementById('configModal'));
-        
+
         document.getElementById('btnConfig').addEventListener('click', () => {
             document.getElementById('btnFecharModal').style.display = 'block';
             document.getElementById('btnCancelarConfig').style.display = 'inline-block';
             configModal.show();
         });
-        
+
         document.getElementById('btnFecharModal').addEventListener('click', () => configModal.hide());
         document.getElementById('btnCancelarConfig').addEventListener('click', () => configModal.hide());
 
@@ -299,13 +918,13 @@
             const empId = e.target.value;
             const areaCheck = document.getElementById('areaCheckboxesFilas');
             areaCheck.innerHTML = '';
-            
+
             const filasDaEmpresa = todasAsFilas.filter(f => f.empresa_id == empId);
             if(filasDaEmpresa.length === 0){
                 areaCheck.innerHTML = 'Nenhuma fila encontrada para esta empresa.';
                 return;
             }
-            
+
             filasDaEmpresa.forEach(fila => {
                 const checado = filasSelecionadas.includes(fila.id.toString()) ? 'checked' : '';
                 areaCheck.innerHTML += `
@@ -324,7 +943,7 @@
             const logoInput = document.getElementById('configLogo');
 
             if (!empresa) return alert("Selecione uma empresa.");
-            
+
             filasSelecionadas = Array.from(document.querySelectorAll('.check-fila:checked')).map(el => el.value);
             if (filasSelecionadas.length === 0) return alert("Selecione ao menos uma fila.");
 
@@ -332,6 +951,8 @@
             localStorage.setItem('painel_cor', cor);
             localStorage.setItem('painel_unidade', unidade);
             localStorage.setItem('painel_filas', JSON.stringify(filasSelecionadas));
+
+            ultimaVersaoConfigPainel = null;
 
             if (logoInput.files && logoInput.files[0]) {
                 const reader = new FileReader();
@@ -353,9 +974,10 @@
             const unidade = localStorage.getItem('painel_unidade') || 'NOME DA UNIDADE';
             const logo = localStorage.getItem('painel_logo');
 
+            document.documentElement.style.setProperty('--cor-tema', cor);
             document.getElementById('topBar').style.backgroundColor = cor;
             document.getElementById('txtUnidade').textContent = unidade;
-            
+
             const imgEl = document.getElementById('imgLogo');
             if(logo) {
                 imgEl.src = logo;
@@ -374,14 +996,14 @@
                 document.getElementById('configEmpresa').value = emp;
                 document.getElementById('configCor').value = localStorage.getItem('painel_cor') || '#4a708b';
                 document.getElementById('configUnidade').value = localStorage.getItem('painel_unidade') || '';
-                
+
                 document.getElementById('configEmpresa').dispatchEvent(new Event('change'));
-                
+
                 aplicarConfiguracoesVisuais();
-                
+
                 document.getElementById('btnFecharModal').style.display = 'block';
                 document.getElementById('btnCancelarConfig').style.display = 'inline-block';
-                
+
                 document.getElementById('alertaAudio').style.display = 'block';
             } else {
                 configModal.show();

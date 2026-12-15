@@ -28,6 +28,7 @@ urlpatterns = [
     # Painel da TV
     path('painel/', views.painel, name='painel'),
     path('api/dados-painel/', views.dados_painel, name='dados_painel'),
+    path('api/painel/config/obter/', views.api_obter_config_painel, name='api_obter_config_painel'),
     
     # Backoffice - Filas
     path('gestao/filas/', views.gestao_filas, name='gestao_filas'),
@@ -44,6 +45,15 @@ urlpatterns = [
     path('api/usuarios/salvar/', views.api_salvar_usuario, name='api_salvar_usuario'),
     path('api/usuarios/excluir/', views.api_excluir_usuario, name='api_excluir_usuario'),
     path('api/usuarios/resetar-senha/', views.api_resetar_senha, name='api_resetar_senha'),
+
+    # Backoffice - Configuração do Painel / TV (Exclusivo Gestor TI)
+    path('gestao/painel/', views.gestao_painel, name='gestao_painel'),
+    path('api/painel/config/salvar/', views.api_salvar_config_painel, name='api_salvar_config_painel'),
+
+    # Backoffice - Backup e Restauração (Exclusivo Gestor TI)
+    path('gestao/backup/', views.gestao_backup, name='gestao_backup'),
+    path('api/backup/exportar/', views.api_exportar_backup, name='api_exportar_backup'),
+    path('api/backup/importar/', views.api_importar_backup, name='api_importar_backup'),
 
     # Backoffice - Relatórios
     path('relatorios/', views.relatorios, name='relatorios'),

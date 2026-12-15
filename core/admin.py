@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import Empresa, Usuario, Fila, Senha
+from .models import Empresa, Usuario, Fila, Senha, ConfiguracaoPainel
 
 # Criando uma configuração customizada para o painel de Usuários
 class CustomUserAdmin(UserAdmin):
@@ -18,3 +18,4 @@ admin.site.register(Usuario, CustomUserAdmin)
 admin.site.register(Empresa)
 admin.site.register(Fila)
 admin.site.register(Senha)
+admin.site.register(ConfiguracaoPainel)

@@ -1,0 +1,530 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configuração do Painel / TV</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{% static 'css/sistema.css' %}">
+    <style>
+        .modo-card {
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 18px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: #ffffff;
+            height: 100%;
+        }
+        .modo-card:hover {
+            border-color: #93c5fd;
+            transform: translateY(-1px);
+        }
+        .modo-card.selecionado {
+            border-color: var(--brand-primary);
+            background-color: var(--brand-soft);
+            box-shadow: 0 0 0 3px var(--brand-ring);
+        }
+
+        .tv-mockup {
+            background: #0f172a;
+            border: 7px solid #020617;
+            border-radius: 14px;
+            aspect-ratio: 16 / 9;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 14px 32px -10px rgba(15, 23, 42, 0.35);
+        }
+        .tv-mockup-top {
+            background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 100%);
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 6px 12px;
+            display: flex;
+            justify-content: space-between;
+            letter-spacing: 0.03em;
+        }
+        .tv-mockup-body {
+            flex: 1;
+            display: flex;
+            background: #f1f5f9;
+            min-height: 0;
+        }
+        .tv-mock-senhas {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            color: #0f172a;
+            transition: width 0.25s ease;
+        }
+        .tv-mock-video {
+            width: 50%;
+            background: #020617;
+            color: #ffffff;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            border-left: 2px solid #1e293b;
+            overflow: hidden;
+            position: relative;
+        }
+        .tv-mock-video iframe,
+        .tv-mock-video video {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            object-fit: cover;
+        }
+        .origem-option {
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+    {% include '_navbar.html' with titulo_barra='Configuração do Painel / TV' menu_ativo='gestao' submenu_ativo='painel' %}
+
+    <main class="container py-4 mb-5">
+        <div class="page-header">
+            <div>
+                <h4 class="page-title"><i class="bi bi-tv-fill text-primary me-2"></i>Exibição do Painel de Chamadas</h4>
+                <span class="page-subtitle">Área exclusiva do perfil <strong>Gestor TI</strong>. As alterações ficam salvas no banco e são aplicadas automaticamente nas TVs da unidade.</span>
+            </div>
+            <a href="/painel/" target="_blank" class="btn btn-outline-primary px-4 py-2 fw-bold">
+                <i class="bi bi-box-arrow-up-right me-1"></i>Abrir Painel da TV
+            </a>
+        </div>
+
+        <div id="areaFeedback" class="mb-3"></div>
+
+        {% if not empresas %}
+        <div class="alert alert-warning d-flex align-items-center shadow-sm">
+            <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+            <span>Nenhuma empresa cadastrada. Cadastre uma empresa em <strong>Gestão → Empresas</strong> antes de configurar o painel.</span>
+        </div>
+        {% else %}
+        <div class="row g-4">
+            <!-- COLUNA FORMULÁRIO -->
+            <div class="col-lg-7">
+                <section class="content-card">
+                    <form id="formConfigPainel" enctype="multipart/form-data">
+                        {% csrf_token %}
+
+                        <!-- 1. UNIDADE -->
+                        <div class="mb-4">
+                            <label for="selectEmpresaPainel" class="form-label fw-bold">Empresa / Unidade</label>
+                            <select class="form-select form-select-lg" id="selectEmpresaPainel" name="empresa_id" required>
+                                {% for emp in empresas %}
+                                    <option value="{{ emp.id }}" {% if emp.id|stringformat:"s" == empresa_padrao_id %}selected{% endif %}>
+                                        {{ emp.nome }}{% if not emp.ativo %} (Inativa){% endif %}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text">Cada unidade possui sua própria configuração de painel persistida no banco.</div>
+                        </div>
+
+                        <!-- 2. MODO DE EXIBIÇÃO -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold d-block mb-2">Modo de Exibição da TV</label>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="modo-card" id="cardModoTelaCheia" onclick="selecionarModo('TELA_CHEIA')">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="modo_exibicao" id="radioTelaCheia" value="TELA_CHEIA" checked>
+                                            <label class="form-check-label fw-bold text-dark" for="radioTelaCheia">
+                                                <i class="bi bi-arrows-fullscreen text-primary me-1"></i>Tela Cheia (Padrão)
+                                            </label>
+                                        </div>
+                                        <small class="text-muted d-block mt-2">
+                                            Mantém o layout tradicional ocupando 100% da tela apenas com a chamada atual e o histórico.
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="modo-card" id="cardModoTelaDividida" onclick="selecionarModo('TELA_DIVIDIDA')">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="modo_exibicao" id="radioTelaDividida" value="TELA_DIVIDIDA">
+                                            <label class="form-check-label fw-bold text-dark" for="radioTelaDividida">
+                                                <i class="bi bi-layout-split text-primary me-1"></i>Tela Dividida (50% / 50%)
+                                            </label>
+                                        </div>
+                                        <small class="text-muted d-block mt-2">
+                                            Metade esquerda com senhas/histórico de alta legibilidade e metade direita com vídeo em reprodução contínua.
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3. CONFIGURAÇÕES DE VÍDEO (EXIBIDO NO MODO DIVIDIDO) -->
+                        <div id="secaoConfigVideo" class="border rounded-3 p-3 p-md-4 bg-light mb-4" style="display: none;">
+                            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-film me-2 text-primary"></i>Configuração do Vídeo</h6>
+
+                            <!-- ORIGEM DO VÍDEO -->
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Fonte do Vídeo</label>
+                                <div class="d-flex flex-column gap-2">
+                                    <div class="origem-option">
+                                        <div class="form-check m-0">
+                                            <input class="form-check-input" type="radio" name="origem_video" id="origemYoutube" value="YOUTUBE" checked>
+                                            <label class="form-check-label d-block" for="origemYoutube">
+                                                <strong>Link do YouTube</strong> <span class="text-muted small">(vídeo individual, Shorts ou playlist em loop)</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="origem-option">
+                                        <div class="form-check m-0">
+                                            <input class="form-check-input" type="radio" name="origem_video" id="origemServidor" value="LOCAL_SERVIDOR">
+                                            <label class="form-check-label d-block" for="origemServidor">
+                                                <strong>Vídeo enviado ao servidor</strong> <span class="text-muted small">(armazenado em <code>media/</code> — ideal para várias TVs)</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="origem-option">
+                                        <div class="form-check m-0">
+                                            <input class="form-check-input" type="radio" name="origem_video" id="origemMaquina" value="LOCAL_MAQUINA">
+                                            <label class="form-check-label d-block" for="origemMaquina">
+                                                <strong>Arquivo local no computador da TV</strong> <span class="text-muted small">(seleção direta na máquina da TV, sem limite de upload)</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- BLOCO YOUTUBE -->
+                            <div id="blocoYoutube" class="mt-3">
+                                <label for="inputYoutubeUrl" class="form-label fw-bold">Link do YouTube</label>
+                                <input type="text" class="form-control" id="inputYoutubeUrl" name="youtube_url" placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/...">
+                                <div class="form-text">
+                                    Aceita links comuns (<code>youtube.com/watch?v=...</code>, <code>youtu.be/...</code>, <code>youtube.com/shorts/...</code> ou <code>playlist?list=...</code>). A conversão para embed é automática.
+                                </div>
+                            </div>
+
+                            <!-- BLOCO VÍDEO ENVIADO AO SERVIDOR -->
+                            <div id="blocoServidor" class="mt-3" style="display: none;">
+                                <label for="inputVideoArquivo" class="form-label fw-bold">Arquivo de Vídeo (.mp4, .webm, .ogg, .mov)</label>
+                                <input type="file" class="form-control" id="inputVideoArquivo" name="video_arquivo" accept="video/mp4,video/webm,video/ogg,video/quicktime">
+                                <div class="form-text">Tamanho máximo: 200 MB. O vídeo ficará salvo na pasta de mídia do servidor e tocará automaticamente ao abrir ou recarregar o painel.</div>
+
+                                <div id="boxVideoAtualServidor" class="alert alert-secondary d-flex justify-content-between align-items-center mt-2 mb-0 py-2 px-3" style="display: none !important;">
+                                    <div class="small">
+                                        <i class="bi bi-file-earmark-play-fill text-primary me-1"></i>
+                                        Vídeo atual no servidor: <strong id="lblNomeVideoServidor">--</strong>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnRemoverVideoServidor">
+                                        <i class="bi bi-trash"></i> Remover
+                                    </button>
+                                </div>
+                                <input type="hidden" id="inputRemoverVideo" name="remover_video" value="false">
+                            </div>
+
+                            <!-- BLOCO ARQUIVO LOCAL NA MÁQUINA DA TV -->
+                            <div id="blocoMaquina" class="mt-3" style="display: none;">
+                                <div class="alert alert-info small mb-0">
+                                    <strong><i class="bi bi-pc-display me-1"></i>Como funciona o Arquivo Local na Máquina da TV:</strong>
+                                    <p class="mb-1 mt-1">
+                                        Por segurança, navegadores modernos bloqueiam a leitura automática de caminhos do disco (como <code>C:\Videos\institucional.mp4</code>).
+                                    </p>
+                                    <p class="mb-0">
+                                        Com esta opção ativa, ao abrir <code>/painel/</code> no computador da TV, aparecerá na metade do vídeo o botão <strong>"Selecionar Vídeo deste Computador"</strong>. Basta escolher o arquivo MP4/WebM local uma vez naquela sessão e ele tocará continuamente sem depender de internet ou upload.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- ÁUDIO E LOOP -->
+                            <hr class="my-3">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="chkVideoMutado" checked>
+                                        <label class="form-check-label fw-bold" for="chkVideoMutado">Iniciar vídeo mutado (Recomendado)</label>
+                                    </div>
+                                    <small class="text-muted">Garante prioridade total ao som de alerta das senhas e permite autoplay automático nos navegadores.</small>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="chkVideoLoop" checked>
+                                        <label class="form-check-label fw-bold" for="chkVideoLoop">Repetição automática (Loop)</label>
+                                    </div>
+                                    <small class="text-muted">Reinicia o vídeo automaticamente ao terminar.</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                            <small class="text-muted" id="lblAtualizadoEm"></small>
+                            <button type="submit" class="btn btn-primary btn-lg fw-bold px-4" id="btnSalvarConfigPainel">
+                                <span id="txtBtnSalvar"><i class="bi bi-save-fill me-2"></i>Salvar Configuração</span>
+                                <span id="spinnerBtnSalvar" class="d-none">
+                                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>Salvando...
+                                </span>
+                            </button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+
+            <!-- COLUNA PRÉVIA -->
+            <div class="col-lg-5">
+                <section class="content-card h-100">
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-eye-fill text-primary me-2"></i>Pré-visualização do Layout</h6>
+
+                    <div class="tv-mockup mb-3">
+                        <div class="tv-mockup-top">
+                            <span id="mockNomeEmpresa">UNIDADE</span>
+                            <span>12:00</span>
+                        </div>
+                        <div class="tv-mockup-body">
+                            <div class="tv-mock-senhas" id="mockAreaSenhas" style="width: 100%;">
+                                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.65rem;">Chamada Atual</small>
+                                <div class="fw-bold" style="font-size: 2rem; line-height: 1.1;">CL0012</div>
+                                <div class="badge bg-primary mt-1">RECEPÇÃO 01</div>
+                                <div class="text-muted mt-2" style="font-size: 0.65rem;">Histórico de últimas senhas</div>
+                            </div>
+                            <div class="tv-mock-video" id="mockAreaVideo">
+                                <i class="bi bi-play-btn-fill fs-1 text-light opacity-75"></i>
+                                <small class="mt-1 opacity-75" id="mockLabelVideo">Vídeo em Loop</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="areaPreviewReal" class="mt-3" style="display: none;">
+                        <label class="form-label fw-bold small text-muted">Prévia da Mídia Salva</label>
+                        <div class="ratio ratio-16x9 rounded-3 overflow-hidden border bg-dark" id="boxMediaPreview"></div>
+                    </div>
+
+                    <div class="alert alert-light border small mt-3 mb-0">
+                        <i class="bi bi-info-circle-fill text-primary me-1"></i>
+                        <strong>Sincronização automática:</strong> TVs abertas em <code>/painel/</code> detectam o novo modo automaticamente em poucos segundos e mantêm a configuração salva após recarregar ou reiniciar o equipamento.
+                    </div>
+                </section>
+            </div>
+        </div>
+        {% endif %}
+    </main>
+
+    <script id="configs-painel-data" type="application/json">{{ configs_json|safe }}</script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const configsDataEl = document.getElementById('configs-painel-data');
+        const configsMap = configsDataEl ? JSON.parse(configsDataEl.textContent) : {};
+
+        const selectEmpresa = document.getElementById('selectEmpresaPainel');
+        const formConfig = document.getElementById('formConfigPainel');
+        const areaFeedback = document.getElementById('areaFeedback');
+
+        const radioTelaCheia = document.getElementById('radioTelaCheia');
+        const radioTelaDividida = document.getElementById('radioTelaDividida');
+        const cardTelaCheia = document.getElementById('cardModoTelaCheia');
+        const cardTelaDividida = document.getElementById('cardModoTelaDividida');
+        const secaoConfigVideo = document.getElementById('secaoConfigVideo');
+
+        const blocoYoutube = document.getElementById('blocoYoutube');
+        const blocoServidor = document.getElementById('blocoServidor');
+        const blocoMaquina = document.getElementById('blocoMaquina');
+
+        const inputYoutubeUrl = document.getElementById('inputYoutubeUrl');
+        const inputVideoArquivo = document.getElementById('inputVideoArquivo');
+        const inputRemoverVideo = document.getElementById('inputRemoverVideo');
+        const boxVideoAtualServidor = document.getElementById('boxVideoAtualServidor');
+        const lblNomeVideoServidor = document.getElementById('lblNomeVideoServidor');
+        const btnRemoverVideoServidor = document.getElementById('btnRemoverVideoServidor');
+
+        const chkVideoMutado = document.getElementById('chkVideoMutado');
+        const chkVideoLoop = document.getElementById('chkVideoLoop');
+        const lblAtualizadoEm = document.getElementById('lblAtualizadoEm');
+
+        const mockNomeEmpresa = document.getElementById('mockNomeEmpresa');
+        const mockAreaSenhas = document.getElementById('mockAreaSenhas');
+        const mockAreaVideo = document.getElementById('mockAreaVideo');
+        const mockLabelVideo = document.getElementById('mockLabelVideo');
+        const areaPreviewReal = document.getElementById('areaPreviewReal');
+        const boxMediaPreview = document.getElementById('boxMediaPreview');
+
+        function exibirFeedback(tipo, titulo, mensagem) {
+            const icone = tipo === 'success' ? 'bi-check-circle-fill' : 'bi-x-octagon-fill';
+            areaFeedback.innerHTML = `
+                <div class="alert alert-${tipo} alert-dismissible fade show shadow-sm" role="alert">
+                    <i class="bi ${icone} me-2"></i><strong>${titulo}</strong> ${mensagem}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function selecionarModo(modo) {
+            if (modo === 'TELA_DIVIDIDA') {
+                radioTelaDividida.checked = true;
+            } else {
+                radioTelaCheia.checked = true;
+            }
+            atualizarVisibilidadeFormulario();
+        }
+
+        function atualizarVisibilidadeFormulario() {
+            const isDividida = radioTelaDividida.checked;
+            cardTelaCheia.classList.toggle('selecionado', !isDividida);
+            cardTelaDividida.classList.toggle('selecionado', isDividida);
+            secaoConfigVideo.style.display = isDividida ? 'block' : 'none';
+
+            const origem = document.querySelector('input[name="origem_video"]:checked')?.value || 'YOUTUBE';
+            blocoYoutube.style.display = (origem === 'YOUTUBE') ? 'block' : 'none';
+            blocoServidor.style.display = (origem === 'LOCAL_SERVIDOR') ? 'block' : 'none';
+            blocoMaquina.style.display = (origem === 'LOCAL_MAQUINA') ? 'block' : 'none';
+
+            if (isDividida) {
+                mockAreaSenhas.style.width = '50%';
+                mockAreaVideo.style.display = 'flex';
+                if (origem === 'YOUTUBE') mockLabelVideo.textContent = 'YouTube (50%)';
+                else if (origem === 'LOCAL_SERVIDOR') mockLabelVideo.textContent = 'Vídeo Servidor (50%)';
+                else mockLabelVideo.textContent = 'Vídeo Local TV (50%)';
+            } else {
+                mockAreaSenhas.style.width = '100%';
+                mockAreaVideo.style.display = 'none';
+            }
+        }
+
+        function renderizarPreviewSalvo(cfg) {
+            boxMediaPreview.innerHTML = '';
+            areaPreviewReal.style.display = 'none';
+
+            if (!cfg || cfg.modo_exibicao !== 'TELA_DIVIDIDA') return;
+
+            if (cfg.origem_video === 'YOUTUBE' && cfg.youtube_embed_url) {
+                areaPreviewReal.style.display = 'block';
+                boxMediaPreview.innerHTML = `<iframe src="${cfg.youtube_embed_url}" title="Prévia do Vídeo" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+            } else if (cfg.origem_video === 'LOCAL_SERVIDOR' && cfg.video_url) {
+                areaPreviewReal.style.display = 'block';
+                boxMediaPreview.innerHTML = `<video src="${cfg.video_url}" controls muted playsinline style="width:100%; height:100%; object-fit:contain;"></video>`;
+            }
+        }
+
+        function carregarConfigDaEmpresa(empId) {
+            const cfg = configsMap[empId] || {
+                modo_exibicao: 'TELA_CHEIA',
+                origem_video: 'YOUTUBE',
+                youtube_url: '',
+                video_url: '',
+                video_nome: '',
+                video_mutado: true,
+                video_loop: true,
+                atualizado_em: ''
+            };
+
+            const optSelecionada = selectEmpresa.options[selectEmpresa.selectedIndex];
+            mockNomeEmpresa.textContent = optSelecionada ? optSelecionada.text.toUpperCase() : 'UNIDADE';
+
+            selecionarModo(cfg.modo_exibicao || 'TELA_CHEIA');
+
+            const radioOrigem = document.querySelector(`input[name="origem_video"][value="${cfg.origem_video || 'YOUTUBE'}"]`);
+            if (radioOrigem) radioOrigem.checked = true;
+
+            inputYoutubeUrl.value = cfg.youtube_url || '';
+            inputVideoArquivo.value = '';
+            inputRemoverVideo.value = 'false';
+
+            if (cfg.video_nome) {
+                lblNomeVideoServidor.textContent = cfg.video_nome;
+                boxVideoAtualServidor.style.setProperty('display', 'flex', 'important');
+            } else {
+                boxVideoAtualServidor.style.setProperty('display', 'none', 'important');
+            }
+
+            chkVideoMutado.checked = cfg.video_mutado !== false;
+            chkVideoLoop.checked = cfg.video_loop !== false;
+            lblAtualizadoEm.textContent = cfg.atualizado_em ? `Última atualização: ${cfg.atualizado_em}` : 'Usando configuração padrão (Tela Cheia).';
+
+            atualizarVisibilidadeFormulario();
+            renderizarPreviewSalvo(cfg);
+        }
+
+        if (selectEmpresa) {
+            selectEmpresa.addEventListener('change', () => carregarConfigDaEmpresa(selectEmpresa.value));
+            document.querySelectorAll('input[name="modo_exibicao"]').forEach(el => el.addEventListener('change', atualizarVisibilidadeFormulario));
+            document.querySelectorAll('input[name="origem_video"]').forEach(el => el.addEventListener('change', atualizarVisibilidadeFormulario));
+
+            btnRemoverVideoServidor.addEventListener('click', () => {
+                inputRemoverVideo.value = 'true';
+                boxVideoAtualServidor.style.setProperty('display', 'none', 'important');
+            });
+
+            inputVideoArquivo.addEventListener('change', () => {
+                if (inputVideoArquivo.files.length > 0) {
+                    inputRemoverVideo.value = 'false';
+                }
+            });
+
+            formConfig.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                const csrfToken = formConfig.querySelector('input[name="csrfmiddlewaretoken"]').value;
+                const formData = new FormData();
+                formData.append('empresa_id', selectEmpresa.value);
+                formData.append('modo_exibicao', document.querySelector('input[name="modo_exibicao"]:checked').value);
+                formData.append('origem_video', document.querySelector('input[name="origem_video"]:checked').value);
+                formData.append('youtube_url', inputYoutubeUrl.value.trim());
+                formData.append('video_mutado', chkVideoMutado.checked ? 'true' : 'false');
+                formData.append('video_loop', chkVideoLoop.checked ? 'true' : 'false');
+                formData.append('remover_video', inputRemoverVideo.value);
+
+                if (inputVideoArquivo.files && inputVideoArquivo.files[0]) {
+                    formData.append('video_arquivo', inputVideoArquivo.files[0]);
+                }
+
+                const btn = document.getElementById('btnSalvarConfigPainel');
+                const txt = document.getElementById('txtBtnSalvar');
+                const spn = document.getElementById('spinnerBtnSalvar');
+                btn.disabled = true;
+                txt.classList.add('d-none');
+                spn.classList.remove('d-none');
+
+                fetch('/api/painel/config/salvar/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrfToken },
+                    body: formData
+                })
+                .then(async res => {
+                    let data;
+                    try { data = await res.json(); }
+                    catch { data = { sucesso: false, erro: `Erro inesperado (HTTP ${res.status}).` }; }
+                    return { ok: res.ok, data };
+                })
+                .then(({ ok, data }) => {
+                    if (ok && data.sucesso) {
+                        configsMap[selectEmpresa.value] = data.config;
+                        carregarConfigDaEmpresa(selectEmpresa.value);
+                        exibirFeedback('success', 'Salvo!', data.mensagem);
+                    } else {
+                        exibirFeedback('danger', 'Não foi possível salvar:', data.erro || 'Verifique os dados informados.');
+                    }
+                })
+                .catch(() => {
+                    exibirFeedback('danger', 'Erro de comunicação:', 'Não foi possível enviar os dados ao servidor.');
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    txt.classList.remove('d-none');
+                    spn.classList.add('d-none');
+                });
+            });
+
+            carregarConfigDaEmpresa(selectEmpresa.value);
+        }
+    </script>
+</body>
+</html>

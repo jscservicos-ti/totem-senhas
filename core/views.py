@@ -1,17 +1,23 @@
 from django.shortcuts import render, redirect
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth import update_session_auth_hash
+from django.db import transaction, connection
 from django.db.models import Case, When, Value, IntegerField, Count, Q
+from django.apps import apps
+from django.core import serializers
+from django.core.management.color import no_style
 from functools import wraps
+from urllib.parse import urlparse, parse_qs, urlencode
+import os
 import re
 import json
 from datetime import datetime, time, timedelta
 
-from .models import Empresa, Fila, Senha, Usuario
+from .models import Empresa, Fila, Senha, Usuario, ConfiguracaoPainel
 
 # --- 1. REGRAS DE PERMISSÃO ---
 
@@ -38,6 +44,180 @@ def pode_ver_relatorios(user):
 def is_gestor(user):
     if not user.is_authenticated: return False
     return user.perfil == 'FULL' or user.is_superuser
+
+def somente_gestor_ti(api=False):
+    """Restringe acesso exclusivamente ao perfil Gestor TI (FULL ou superuser), retornando 403 para outros perfis."""
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped_view(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                if api:
+                    return JsonResponse({'sucesso': False, 'erro': 'Autenticação necessária.'}, status=401)
+                return redirect(f"/login/?next={request.path}")
+            if getattr(request.user, 'precisa_alterar_senha', False):
+                if api:
+                    return JsonResponse({'sucesso': False, 'erro': 'É necessário alterar sua senha antes de prosseguir.'}, status=403)
+                return redirect('alterar_senha')
+            if not is_gestor(request.user):
+                if api:
+                    return JsonResponse({
+                        'sucesso': False,
+                        'erro': 'Acesso negado (403). Esta funcionalidade é exclusiva do perfil Gestor TI.'
+                    }, status=403)
+                html_403 = """
+                <!DOCTYPE html>
+                <html lang="pt-br">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>Acesso Negado (403)</title>
+                    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+                </head>
+                <body class="bg-light d-flex align-items-center justify-content-center" style="min-height: 100vh;">
+                    <div class="card shadow-sm border-0 p-4 text-center" style="max-width: 460px; width: 100%;">
+                        <h1 class="display-5 fw-bold text-danger mb-2">403</h1>
+                        <h5 class="fw-bold mb-3">Acesso Negado</h5>
+                        <p class="text-muted mb-4">Esta área é restrita exclusivamente a usuários com o perfil <strong>Gestor TI</strong>.</p>
+                        <a href="/" class="btn btn-primary w-100">Voltar ao Início</a>
+                    </div>
+                </body>
+                </html>
+                """
+                return HttpResponseForbidden(html_403)
+            return view_func(request, *args, **kwargs)
+        return _wrapped_view
+    return decorator
+
+
+# --- HELPERS DE CONFIGURAÇÃO DO PAINEL (YOUTUBE / MÍDIA) ---
+
+def converter_youtube_para_embed(url_bruta, mutado=True, loop=True):
+    """Converte links comuns do YouTube (watch, youtu.be, shorts, live, embed, playlist) em URL embed."""
+    if not url_bruta or not str(url_bruta).strip():
+        return '', 'Informe um link válido do YouTube.'
+
+    url = str(url_bruta).strip()
+    if not re.match(r'^https?://', url, re.IGNORECASE):
+        url = 'https://' + url
+
+    parsed = urlparse(url)
+    host = (parsed.netloc or '').lower()
+    if host.startswith('www.'):
+        host = host[4:]
+
+    hosts_validos = {'youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'youtube-nocookie.com'}
+    if host not in hosts_validos:
+        return '', 'O link informado não pertence ao YouTube.'
+
+    query = parse_qs(parsed.query)
+    partes_caminho = [p for p in parsed.path.split('/') if p]
+
+    video_id = None
+    playlist_id = query.get('list', [None])[0]
+
+    if host == 'youtu.be':
+        if partes_caminho:
+            video_id = partes_caminho[0]
+    else:
+        if partes_caminho:
+            primeiro = partes_caminho[0]
+            if primeiro == 'watch':
+                video_id = query.get('v', [None])[0]
+            elif primeiro in ('embed', 'shorts', 'live', 'v') and len(partes_caminho) >= 2:
+                if partes_caminho[1] != 'videoseries':
+                    video_id = partes_caminho[1]
+            elif primeiro == 'playlist':
+                playlist_id = query.get('list', [None])[0]
+        elif 'v' in query:
+            video_id = query.get('v', [None])[0]
+
+    if video_id and not re.match(r'^[A-Za-z0-9_-]{11}$', video_id):
+        video_id = None
+    if playlist_id and not re.match(r'^[A-Za-z0-9_-]{10,}$', playlist_id):
+        playlist_id = None
+
+    if not video_id and not playlist_id:
+        return '', 'Não foi possível identificar o vídeo ou playlist nesse link do YouTube.'
+
+    params = {
+        'autoplay': '1',
+        'mute': '1' if mutado else '0',
+        'rel': '0',
+        'modestbranding': '1',
+        'playsinline': '1',
+    }
+
+    if playlist_id:
+        params['list'] = playlist_id
+        if loop:
+            params['loop'] = '1'
+        base = f"https://www.youtube.com/embed/{video_id}" if video_id else "https://www.youtube.com/embed/videoseries"
+    else:
+        if loop:
+            params['loop'] = '1'
+            params['playlist'] = video_id
+        base = f"https://www.youtube.com/embed/{video_id}"
+
+    return f"{base}?{urlencode(params)}", None
+
+
+def _serializar_config_painel(config, empresa_id=None):
+    """Serializa a ConfiguracaoPainel com defaults seguros caso ainda não exista registro."""
+    if not config:
+        return {
+            'empresa_id': int(empresa_id) if empresa_id else None,
+            'modo_exibicao': 'TELA_CHEIA',
+            'origem_video': 'YOUTUBE',
+            'youtube_url': '',
+            'youtube_embed_url': '',
+            'video_url': '',
+            'video_nome': '',
+            'video_mutado': True,
+            'video_loop': True,
+            'atualizado_em': '',
+            'versao_config': 'TELA_CHEIA|PADRAO',
+        }
+
+    youtube_embed = ''
+    if config.origem_video == 'YOUTUBE' and config.youtube_url:
+        youtube_embed, _ = converter_youtube_para_embed(
+            config.youtube_url,
+            mutado=config.video_mutado,
+            loop=config.video_loop,
+        )
+
+    video_url = ''
+    video_nome = ''
+    if config.video_arquivo and config.video_arquivo.name:
+        try:
+            video_url = config.video_arquivo.url
+            video_nome = os.path.basename(config.video_arquivo.name)
+        except Exception:
+            video_url = ''
+            video_nome = ''
+
+    versao_config = "|".join([
+        str(config.modo_exibicao),
+        str(config.origem_video),
+        str(youtube_embed),
+        str(video_url),
+        '1' if config.video_mutado else '0',
+        '1' if config.video_loop else '0',
+    ])
+
+    return {
+        'empresa_id': config.empresa_id,
+        'modo_exibicao': config.modo_exibicao,
+        'origem_video': config.origem_video,
+        'youtube_url': config.youtube_url or '',
+        'youtube_embed_url': youtube_embed,
+        'video_url': video_url,
+        'video_nome': video_nome,
+        'video_mutado': bool(config.video_mutado),
+        'video_loop': bool(config.video_loop),
+        'atualizado_em': timezone.localtime(config.atualizado_em).strftime('%d/%m/%Y %H:%M') if config.atualizado_em else '',
+        'versao_config': versao_config,
+    }
 
 
 # --- 2. ÁREA PÚBLICA (TOTEM E PAINEL) ---
@@ -75,7 +255,15 @@ def painel(request):
     filas_list = list(filas.values('id', 'empresa_id', 'nome'))
     return render(request, 'painel.html', {'empresas': empresas, 'filas_json': json.dumps(filas_list)})
 
-# No core/views.py
+def api_obter_config_painel(request):
+    empresa_id = request.GET.get('empresa_id')
+    if not empresa_id:
+        return JsonResponse({'sucesso': True, 'config': _serializar_config_painel(None)})
+    try:
+        config = ConfiguracaoPainel.objects.filter(empresa_id=empresa_id).first()
+        return JsonResponse({'sucesso': True, 'config': _serializar_config_painel(config, empresa_id=empresa_id)})
+    except Exception as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
 
 @csrf_exempt
 def dados_painel(request):
@@ -86,7 +274,7 @@ def dados_painel(request):
             filas_ids = dados.get('filas_ids', [])
             
             if not empresa_id: 
-                return JsonResponse({'sucesso': True, 'atual': None, 'ultimas': []})
+                return JsonResponse({'sucesso': True, 'atual': None, 'ultimas': [], 'config_painel': _serializar_config_painel(None)})
             
             # Filtro original
             filtros = {'fila__empresa_id': empresa_id, 'status__in': ['CHAMADA', 'CHAMADA_NOMINAL', 'FINALIZADA']}
@@ -136,7 +324,16 @@ def dados_painel(request):
                     'hora_chamada': s.data_chamada.timestamp() if s.data_chamada else 0
                 })
 
-            return JsonResponse({'sucesso': True, 'atual': atual, 'ultimas': ultimas})
+            # Configuração persistida do painel para esta empresa
+            config_obj = ConfiguracaoPainel.objects.filter(empresa_id=empresa_id).first()
+            config_painel = _serializar_config_painel(config_obj, empresa_id=empresa_id)
+
+            return JsonResponse({
+                'sucesso': True,
+                'atual': atual,
+                'ultimas': ultimas,
+                'config_painel': config_painel,
+            })
             
         except Exception as e: 
             return JsonResponse({'sucesso': False, 'erro': str(e)})
@@ -433,3 +630,338 @@ def inicio(request):
     if request.user.perfil == 'CONSULTORIO':
         return redirect('area_medico')
     return redirect('chamada_senhas')
+
+
+# --- 9. BACKUP E RESTAURAÇÃO DA BASE DE DADOS (Exclusivo Gestor TI) ---
+
+def _obter_modelos_ordenados_core():
+    """Retorna os modelos do app 'core' em ordem topológica (dependências primeiro)."""
+    modelos = list(apps.get_app_config('core').get_models())
+    mapa_modelos = {m._meta.label_lower: m for m in modelos}
+    dependencias = {m._meta.label_lower: set() for m in modelos}
+
+    for modelo in modelos:
+        chave = modelo._meta.label_lower
+        for field in modelo._meta.get_fields():
+            if (getattr(field, 'many_to_one', False) or getattr(field, 'one_to_one', False)) and not getattr(field, 'auto_created', False):
+                rel_model = getattr(field, 'related_model', None)
+                if rel_model is not None:
+                    rel_label = rel_model._meta.label_lower
+                    if rel_label in mapa_modelos and rel_label != chave:
+                        dependencias[chave].add(rel_label)
+
+    ordenados = []
+    visitados = set()
+
+    def visitar(label):
+        if label in visitados:
+            return
+        visitados.add(label)
+        for dep in sorted(dependencias[label]):
+            visitar(dep)
+        ordenados.append(mapa_modelos[label])
+
+    for label in sorted(mapa_modelos.keys()):
+        visitar(label)
+
+    return ordenados
+
+
+@somente_gestor_ti(api=False)
+def gestao_backup(request):
+    estatisticas = {
+        'empresas': Empresa.objects.count(),
+        'filas': Fila.objects.count(),
+        'usuarios': Usuario.objects.count(),
+        'senhas': Senha.objects.count(),
+    }
+    return render(request, 'gestao_backup.html', {'estatisticas': estatisticas})
+
+
+@somente_gestor_ti(api=True)
+def api_exportar_backup(request):
+    if request.method != 'GET':
+        return JsonResponse({'sucesso': False, 'erro': 'Método não permitido.'}, status=405)
+
+    try:
+        modelos_ordenados = _obter_modelos_ordenados_core()
+        registros = []
+        resumo = {}
+
+        for modelo in modelos_ordenados:
+            qs = modelo.objects.all().order_by('pk')
+            label = modelo._meta.label_lower
+            serializado = json.loads(
+                serializers.serialize('json', qs, use_natural_foreign_keys=True)
+            )
+            resumo[label] = len(serializado)
+            registros.extend(serializado)
+
+        agora_local = timezone.localtime(timezone.now())
+        payload = {
+            'sistema': 'totem-senhas',
+            'versao_backup': 1,
+            'gerado_em': agora_local.isoformat(),
+            'gerado_em_formatado': agora_local.strftime('%d/%m/%Y %H:%M:%S'),
+            'gerado_por': request.user.username,
+            'resumo': resumo,
+            'total_registros': len(registros),
+            'registros': registros,
+        }
+
+        nome_arquivo = f"backup_senhas_{agora_local.strftime('%Y-%m-%d_%H-%M-%S')}.json"
+        conteudo = json.dumps(payload, ensure_ascii=False, indent=2)
+
+        response = HttpResponse(conteudo, content_type='application/json; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{nome_arquivo}"'
+        return response
+    except Exception as e:
+        return JsonResponse({'sucesso': False, 'erro': f'Falha ao gerar backup: {str(e)}'}, status=500)
+
+
+@somente_gestor_ti(api=True)
+def api_importar_backup(request):
+    if request.method != 'POST':
+        return JsonResponse({'sucesso': False, 'erro': 'Método não permitido.'}, status=405)
+
+    arquivo = request.FILES.get('arquivo_backup')
+    if not arquivo:
+        return JsonResponse({'sucesso': False, 'erro': 'Nenhum arquivo de backup foi enviado.'}, status=400)
+
+    if not arquivo.name.lower().endswith('.json'):
+        return JsonResponse({'sucesso': False, 'erro': 'Formato inválido. Envie um arquivo com extensão .json gerado pelo sistema.'}, status=400)
+
+    max_bytes = 50 * 1024 * 1024  # 50 MB
+    if arquivo.size > max_bytes:
+        return JsonResponse({'sucesso': False, 'erro': 'O arquivo excede o limite máximo permitido de 50 MB.'}, status=400)
+
+    try:
+        conteudo_str = arquivo.read().decode('utf-8-sig')
+        dados = json.loads(conteudo_str)
+    except UnicodeDecodeError:
+        return JsonResponse({'sucesso': False, 'erro': 'Arquivo inválido. A codificação deve ser UTF-8.'}, status=400)
+    except json.JSONDecodeError as e:
+        return JsonResponse({'sucesso': False, 'erro': f'Arquivo JSON malformado: {str(e)}'}, status=400)
+
+    # Validação estrutural do arquivo de backup
+    if not isinstance(dados, dict) or dados.get('sistema') != 'totem-senhas' or 'registros' not in dados:
+        return JsonResponse({
+            'sucesso': False,
+            'erro': 'Estrutura incompatível. Este arquivo não parece ser um backup válido gerado por este sistema.'
+        }, status=400)
+
+    registros = dados.get('registros')
+    if not isinstance(registros, list) or len(registros) == 0:
+        return JsonResponse({'sucesso': False, 'erro': 'O arquivo de backup não contém registros para restaurar.'}, status=400)
+
+    modelos_ordenados = _obter_modelos_ordenados_core()
+    ordem_labels = [m._meta.label_lower for m in modelos_ordenados]
+    modelos_permitidos = set(ordem_labels)
+
+    tem_gestor_ativo = False
+    for idx, item in enumerate(registros):
+        if not isinstance(item, dict) or 'model' not in item or 'pk' not in item or not isinstance(item.get('fields'), dict):
+            return JsonResponse({'sucesso': False, 'erro': f'Registro #{idx + 1} com estrutura inválida no arquivo.'}, status=400)
+        label_item = str(item['model']).lower()
+        if label_item not in modelos_permitidos:
+            return JsonResponse({
+                'sucesso': False,
+                'erro': f'O arquivo contém um modelo não reconhecido ou incompatível com esta versão: "{label_item}".'
+            }, status=400)
+        if label_item == 'core.usuario':
+            campos_u = item['fields']
+            if campos_u.get('is_active', True) and (campos_u.get('perfil') == 'FULL' or campos_u.get('is_superuser', False)):
+                tem_gestor_ativo = True
+
+    if not tem_gestor_ativo:
+        return JsonResponse({
+            'sucesso': False,
+            'erro': 'Importação bloqueada por segurança: o backup precisa conter ao menos um usuário Gestor TI ativo.'
+        }, status=400)
+
+    # Ordena registros na ordem topológica das tabelas antes da deserialização
+    registros_ordenados = sorted(
+        registros,
+        key=lambda r: (ordem_labels.index(str(r['model']).lower()), r.get('pk') or 0)
+    )
+
+    try:
+        objetos_deserializados = list(
+            serializers.deserialize('json', json.dumps(registros_ordenados))
+        )
+    except Exception as e:
+        return JsonResponse({
+            'sucesso': False,
+            'erro': f'Erro ao validar os dados do backup antes da restauração: {str(e)}'
+        }, status=400)
+
+    # Execução protegida por transação atômica (rollback automático em qualquer erro)
+    try:
+        with transaction.atomic():
+            for modelo in reversed(modelos_ordenados):
+                modelo.objects.all().delete()
+
+            resumo_restaurado = {}
+            for obj_deserializado in objetos_deserializados:
+                obj_deserializado.save()
+                label = obj_deserializado.object._meta.label_lower
+                resumo_restaurado[label] = resumo_restaurado.get(label, 0) + 1
+
+            # Atualiza sequências de auto-incremento em bancos que exigem reset (ex: PostgreSQL)
+            sql_sequencias = connection.ops.sequence_reset_sql(no_style(), modelos_ordenados)
+            if sql_sequencias:
+                with connection.cursor() as cursor:
+                    for sql in sql_sequencias:
+                        cursor.execute(sql)
+
+        estatisticas_atuais = {
+            'empresas': Empresa.objects.count(),
+            'filas': Fila.objects.count(),
+            'usuarios': Usuario.objects.count(),
+            'senhas': Senha.objects.count(),
+        }
+
+        usuario_ainda_valido = Usuario.objects.filter(
+            pk=request.user.pk,
+            username=request.user.username,
+            is_active=True
+        ).exists()
+
+        return JsonResponse({
+            'sucesso': True,
+            'mensagem': 'Base de dados restaurada com sucesso!',
+            'total_registros': len(objetos_deserializados),
+            'resumo': resumo_restaurado,
+            'estatisticas': estatisticas_atuais,
+            'precisa_relogin': not usuario_ainda_valido,
+        })
+    except Exception as e:
+        return JsonResponse({
+            'sucesso': False,
+            'erro': f'Erro durante a restauração. Nenhuma alteração foi aplicada (rollback automático concluído). Detalhe: {str(e)}'
+        }, status=500)
+
+
+# --- 10. CONFIGURAÇÃO DO PAINEL / MODO TELA DIVIDIDA (Exclusivo Gestor TI) ---
+
+@somente_gestor_ti(api=False)
+def gestao_painel(request):
+    empresas = Empresa.objects.all().order_by('nome')
+    configs_map = {}
+    for emp in empresas:
+        cfg = ConfiguracaoPainel.objects.filter(empresa=emp).first()
+        configs_map[str(emp.id)] = _serializar_config_painel(cfg, empresa_id=emp.id)
+
+    empresa_padrao_id = ''
+    if getattr(request.user, 'empresa_id', None):
+        empresa_padrao_id = str(request.user.empresa_id)
+    elif empresas.exists():
+        empresa_padrao_id = str(empresas.first().id)
+
+    return render(request, 'gestao_painel.html', {
+        'empresas': empresas,
+        'configs_json': json.dumps(configs_map),
+        'empresa_padrao_id': empresa_padrao_id,
+    })
+
+
+@somente_gestor_ti(api=True)
+def api_salvar_config_painel(request):
+    if request.method != 'POST':
+        return JsonResponse({'sucesso': False, 'erro': 'Método não permitido.'}, status=405)
+
+    try:
+        empresa_id = request.POST.get('empresa_id')
+        if not empresa_id:
+            return JsonResponse({'sucesso': False, 'erro': 'Selecione uma empresa/unidade.'}, status=400)
+
+        try:
+            empresa = Empresa.objects.get(id=empresa_id)
+        except Empresa.DoesNotExist:
+            return JsonResponse({'sucesso': False, 'erro': 'Empresa não encontrada.'}, status=404)
+
+        modo_exibicao = request.POST.get('modo_exibicao', 'TELA_CHEIA')
+        if modo_exibicao not in ('TELA_CHEIA', 'TELA_DIVIDIDA'):
+            return JsonResponse({'sucesso': False, 'erro': 'Modo de exibição inválido.'}, status=400)
+
+        origem_video = request.POST.get('origem_video', 'YOUTUBE')
+        if origem_video not in ('YOUTUBE', 'LOCAL_SERVIDOR', 'LOCAL_MAQUINA'):
+            return JsonResponse({'sucesso': False, 'erro': 'Origem de vídeo inválida.'}, status=400)
+
+        youtube_url = (request.POST.get('youtube_url') or '').strip()
+        video_mutado = str(request.POST.get('video_mutado', 'true')).lower() in ('true', '1', 'on', 'sim')
+        video_loop = str(request.POST.get('video_loop', 'true')).lower() in ('true', '1', 'on', 'sim')
+        remover_video = str(request.POST.get('remover_video', 'false')).lower() in ('true', '1', 'on', 'sim')
+        arquivo_video = request.FILES.get('video_arquivo')
+
+        config, _ = ConfiguracaoPainel.objects.get_or_create(empresa=empresa)
+
+        # Validações específicas quando Tela Dividida estiver ativa
+        if modo_exibicao == 'TELA_DIVIDIDA':
+            if origem_video == 'YOUTUBE':
+                embed_url, erro_yt = converter_youtube_para_embed(youtube_url, mutado=video_mutado, loop=video_loop)
+                if erro_yt:
+                    return JsonResponse({'sucesso': False, 'erro': erro_yt}, status=400)
+            elif origem_video == 'LOCAL_SERVIDOR':
+                possui_existente = bool(config.video_arquivo and config.video_arquivo.name) and not remover_video
+                if not arquivo_video and not possui_existente:
+                    return JsonResponse({
+                        'sucesso': False,
+                        'erro': 'Envie um arquivo de vídeo (.mp4, .webm, .ogg ou .mov) ou selecione outra origem.'
+                    }, status=400)
+        else:
+            # Mesmo em tela cheia, se preencheu um link de YouTube, valida para evitar salvar URL quebrada
+            if youtube_url:
+                _, erro_yt = converter_youtube_para_embed(youtube_url, mutado=video_mutado, loop=video_loop)
+                if erro_yt:
+                    return JsonResponse({'sucesso': False, 'erro': erro_yt}, status=400)
+
+        # Validação do arquivo de vídeo enviado (se houver)
+        if arquivo_video:
+            ext = os.path.splitext(arquivo_video.name)[1].lower()
+            extensoes_permitidas = {'.mp4', '.webm', '.ogg', '.mov'}
+            if ext not in extensoes_permitidas:
+                return JsonResponse({
+                    'sucesso': False,
+                    'erro': 'Formato de vídeo não suportado. Envie arquivos .mp4, .webm, .ogg ou .mov.'
+                }, status=400)
+            max_video_bytes = 200 * 1024 * 1024  # 200 MB
+            if arquivo_video.size > max_video_bytes:
+                return JsonResponse({
+                    'sucesso': False,
+                    'erro': 'O arquivo de vídeo excede o limite de 200 MB. Para arquivos maiores, use a opção "Arquivo Local no Computador da TV".'
+                }, status=400)
+
+        # Aplica as alterações no modelo
+        config.modo_exibicao = modo_exibicao
+        config.origem_video = origem_video
+        config.youtube_url = youtube_url or None
+        config.video_mutado = video_mutado
+        config.video_loop = video_loop
+
+        if remover_video and not arquivo_video and config.video_arquivo:
+            try:
+                config.video_arquivo.delete(save=False)
+            except Exception:
+                pass
+            config.video_arquivo = None
+
+        if arquivo_video:
+            arquivo_antigo = config.video_arquivo if config.video_arquivo and config.video_arquivo.name else None
+            config.video_arquivo = arquivo_video
+            config.save()
+            if arquivo_antigo and arquivo_antigo.name != config.video_arquivo.name:
+                try:
+                    arquivo_antigo.delete(save=False)
+                except Exception:
+                    pass
+        else:
+            config.save()
+
+        return JsonResponse({
+            'sucesso': True,
+            'mensagem': f'Configuração do painel da unidade "{empresa.nome}" salva com sucesso!',
+            'config': _serializar_config_painel(config),
+        })
+    except Exception as e:
+        return JsonResponse({'sucesso': False, 'erro': f'Erro ao salvar configuração: {str(e)}'}, status=500)
